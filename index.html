@@ -1,0 +1,2378 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>WynnLootrun Tactical Simulator v3.1 — Radiant Threat &amp; v2.6.8 Engine</title>
+  <style>
+    :root {
+      --bg: #0b0c10;
+      --panel: #13151c;
+      --card: #1a1d26;
+      --card-hover: #232734;
+      --border: #2a2e3d;
+      --crimson: #e11d48;
+      --crimson-soft: rgba(225, 29, 72, 0.18);
+      --green: #10b981;
+      --green-soft: rgba(16, 185, 129, 0.16);
+      --gold: #f59e0b;
+      --gold-soft: rgba(245, 158, 11, 0.18);
+      --violet: #a855f7;
+      --violet-soft: rgba(168, 85, 247, 0.18);
+      --text: #e5e7eb;
+      --muted: #94a3b8;
+      --dim: #64748b;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 13px;
+      line-height: 1.45;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .mono { font-family: var(--mono); }
+    .hidden { display: none !important; }
+    .c-green { color: #34d399; }
+    .c-gold { color: #fbbf24; }
+    .c-crimson { color: #fb7185; }
+    .c-violet { color: #c084fc; }
+    .c-muted { color: var(--muted); }
+    .strike { text-decoration: line-through; opacity: 0.7; }
+
+    /* Header */
+    .topbar {
+      position: sticky; top: 0; z-index: 30;
+      background: rgba(11, 12, 16, 0.96);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1380px; margin: 0 auto; padding: 10px 12px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .brand { display: flex; align-items: center; gap: 9px; }
+    .logo {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, #e11d48, #881337);
+      border: 1px solid rgba(251, 113, 133, 0.55);
+      display: flex; align-items: center; justify-content: center;
+      font-family: var(--mono); font-weight: 800; font-size: 13px; color: #fff; flex-shrink: 0;
+    }
+    .brand h1 { margin: 0; font-size: 14px; font-weight: 800; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .brand p { margin: 2px 0 0; font-size: 11px; color: var(--muted); }
+
+    .header-switches { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+    @media (min-width: 980px) { .header-switches { width: auto; } }
+    .pill-switch {
+      display: flex; gap: 3px; padding: 3px; border-radius: 99px;
+      background: #0e1015; border: 1px solid var(--border); flex: 1;
+    }
+    @media (min-width: 980px) { .pill-switch { flex: none; } }
+    .pill-btn {
+      flex: 1; min-height: 32px; padding: 4px 10px; border-radius: 99px;
+      border: 1px solid transparent; background: transparent; color: var(--muted);
+      font-weight: 800; font-size: 11px; cursor: pointer; white-space: nowrap;
+    }
+    .pill-btn.act-gold { background: linear-gradient(135deg, #f59e0b, #b45309); color: #0b0c10; }
+    .pill-btn.act-crimson { background: linear-gradient(135deg, #e11d48, #881337); color: #fff; }
+    .pill-btn.act-green { background: linear-gradient(135deg, #10b981, #047857); color: #051610; }
+    .pill-btn.act-violet { background: linear-gradient(135deg, #a855f7, #6b21a8); color: #fff; }
+
+    .tabs {
+      display: flex; gap: 5px; padding: 4px; border-radius: 11px;
+      background: var(--panel); border: 1px solid var(--border); width: 100%;
+    }
+    @media (min-width: 980px) { .tabs { width: auto; } }
+    .tab-btn {
+      flex: 1; min-height: 34px; padding: 5px 12px; border-radius: 8px;
+      border: 1px solid transparent; background: transparent; color: var(--muted);
+      font-weight: 700; font-size: 12px; cursor: pointer; white-space: nowrap;
+    }
+    .tab-btn.active { background: var(--crimson); color: #fff; }
+
+    .wrap { max-width: 1380px; margin: 0 auto; padding: 12px; }
+    .panel {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 13px; padding: 12px; margin-bottom: 11px;
+    }
+    .panel-head {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; flex-wrap: wrap; font-weight: 800; font-size: 13px; margin-bottom: 9px;
+    }
+
+    .badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 2px 7px; border-radius: 99px;
+      font-size: 10.5px; font-family: var(--mono); font-weight: 700;
+      border: 1px solid var(--border); background: #1e222d; color: var(--text); white-space: nowrap;
+    }
+    .b-crimson { background: var(--crimson-soft); border-color: rgba(225, 29, 72, 0.7); color: #fda4af; }
+    .b-green { background: var(--green-soft); border-color: rgba(16, 185, 129, 0.7); color: #6ee7b7; }
+    .b-gold { background: var(--gold-soft); border-color: rgba(245, 158, 11, 0.7); color: #fde68a; }
+    .b-violet { background: var(--violet-soft); border-color: rgba(168, 85, 247, 0.7); color: #d8b4fe; }
+    .b-dim { background: #101218; border-color: #222633; color: var(--dim); }
+
+    /* Setup Controls */
+    .ctrl-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; align-items: end; }
+    @media (min-width: 900px) { .ctrl-grid { grid-template-columns: repeat(4, 1fr) 1.5fr; } }
+    .field label {
+      display: block; font-size: 10px; text-transform: uppercase;
+      letter-spacing: 0.05em; color: var(--muted); font-weight: 700; margin-bottom: 4px;
+    }
+    select {
+      width: 100%; min-height: 36px; background: #0b0c10; color: var(--text);
+      border: 1px solid var(--border); border-radius: 9px; padding: 5px 8px; font-size: 12px; font-weight: 600;
+    }
+    .btn-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .btn {
+      min-height: 36px; padding: 6px 11px; border-radius: 9px;
+      border: 1px solid var(--border); font-weight: 700; font-size: 12px;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      color: var(--text); background: #1e222d;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-crimson { background: linear-gradient(135deg, #e11d48, #9f1239); border-color: #fb7185; color: #fff; }
+    .btn-green { background: linear-gradient(135deg, #10b981, #047857); border-color: #34d399; color: #051610; font-weight: 800; }
+    .btn-gold { background: var(--gold-soft); border-color: var(--gold); color: #fde68a; }
+    .btn-violet { background: var(--violet-soft); border-color: var(--violet); color: #e9d5ff; }
+
+    .toggles-row {
+      display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+      margin-top: 9px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.06); font-size: 12px;
+    }
+    .chk-lbl { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+
+    /* HUD */
+    .hud-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; margin-bottom: 9px; }
+    @media (min-width: 640px) { .hud-grid { grid-template-columns: repeat(4, 1fr); } }
+    @media (min-width: 1100px) { .hud-grid { grid-template-columns: repeat(7, 1fr); } }
+    .hud-box { background: var(--panel); border: 1px solid var(--border); border-radius: 11px; padding: 8px 10px; }
+    .hud-lbl { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+    .hud-val { font-family: var(--mono); font-size: 15px; font-weight: 800; margin-top: 2px; }
+    .hud-sub { font-family: var(--mono); font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+    /* Remain Pills */
+    .remain-bar {
+      display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+      padding: 8px 10px; border-radius: 10px; background: #0e1015; border: 1px solid var(--border); margin-bottom: 10px;
+    }
+
+    /* Stage-Risk HUD */
+    .sr-panel {
+      background: linear-gradient(135deg, rgba(19, 21, 28, 0.98), rgba(26, 29, 38, 0.95));
+      border: 1px solid rgba(225, 29, 72, 0.45);
+      border-radius: 13px; padding: 11px 12px; margin-bottom: 11px;
+    }
+    .sr-grid { display: grid; grid-template-columns: 1fr; gap: 9px; }
+    @media (min-width: 860px) { .sr-grid { grid-template-columns: 1.2fr 1.3fr 1.2fr; } }
+    .sr-box { background: #0e1015; border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; }
+    .risk-bar-wrap { height: 8px; background: #0b0c10; border-radius: 99px; overflow: hidden; border: 1px solid var(--border); margin: 5px 0; }
+    .risk-fill { height: 100%; transition: width 0.25s; }
+    .risk-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 5px; font-family: var(--mono); font-size: 10px; text-align: center; }
+    .risk-cell { background: #171a22; border: 1px solid var(--border); border-radius: 6px; padding: 3px 2px; }
+
+    /* Active Objectives */
+    .obj-grid { display: grid; grid-template-columns: 1fr; gap: 9px; margin-bottom: 10px; }
+    @media (min-width: 720px) { .obj-grid { grid-template-columns: 1fr 1fr; } }
+    .obj-card { background: #0e1015; border: 1px solid var(--border); border-radius: 11px; padding: 9px 11px; }
+    .obj-card.active-m { border-color: var(--gold); background: rgba(245, 158, 11, 0.08); }
+    .obj-card.active-t { border-color: var(--crimson); background: rgba(225, 29, 72, 0.10); }
+    .prog-track { width: 100%; height: 7px; background: #0b0c10; border-radius: 99px; overflow: hidden; border: 1px solid var(--border); margin-top: 5px; }
+    .prog-fill { height: 100%; background: var(--green); transition: width 0.2s; }
+    .prog-fill-gold { background: var(--gold); }
+    .prog-fill-crimson { background: var(--crimson); }
+
+    /* Split */
+    .play-split { display: grid; grid-template-columns: 1fr; gap: 11px; }
+    @media (min-width: 1040px) { .play-split { grid-template-columns: 2.1fr 1fr; } }
+
+    .advisor-bar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 8px; padding: 9px 11px; border-radius: 10px; background: #0e1015; border: 1px solid var(--border); margin-bottom: 10px;
+    }
+    .verdict { font-family: var(--mono); font-weight: 800; font-size: 11px; padding: 4px 9px; border-radius: 7px; }
+    .v-keep { background: var(--green-soft); border: 1px solid var(--green); color: #34d399; }
+    .v-maybe { background: var(--gold-soft); border: 1px solid var(--gold); color: #fbbf24; }
+    .v-reroll { background: var(--crimson-soft); border: 1px solid var(--crimson); color: #fb7185; }
+
+    /* Offer Cards */
+    .offer-grid { display: grid; grid-template-columns: 1fr; gap: 9px; }
+    @media (min-width: 640px) { .offer-grid { grid-template-columns: repeat(2, 1fr); } }
+    .offer-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 11px; padding: 10px 11px; color: var(--text);
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .offer-card.best { border-color: var(--green); box-shadow: 0 0 12px rgba(16, 185, 129, 0.16); }
+    .offer-card.vibrant { background: linear-gradient(135deg, rgba(245, 158, 11, 0.14), rgba(26, 29, 38, 0.96) 55%, rgba(16, 185, 129, 0.10)); }
+    .offer-card.obscured {
+      background: repeating-linear-gradient(135deg, #1d1e28, #1d1e28 8px, #12131a 8px, #12131a 16px);
+      border: 1.5px dashed #71717a;
+    }
+    .offer-pick-btn {
+      width: 100%; text-align: left; background: transparent; border: none; padding: 0;
+      color: var(--text); cursor: pointer; display: flex; flex-direction: column; gap: 5px;
+    }
+    .offer-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; width: 100%; }
+    .swatch { width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.45); display: inline-block; flex-shrink: 0; }
+    .offer-foot {
+      display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap;
+      padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.07); font-size: 11px; color: var(--muted); width: 100%;
+    }
+    details.bd-box { border-top: 1px dashed rgba(255,255,255,0.1); padding-top: 5px; font-size: 11px; }
+    details.bd-box summary { cursor: pointer; color: var(--muted); font-family: var(--mono); font-size: 10.5px; user-select: none; }
+    .bd-list { margin-top: 5px; display: flex; flex-direction: column; gap: 3px; font-family: var(--mono); font-size: 10.5px; }
+    .bd-row { display: flex; justify-content: space-between; gap: 8px; padding: 2px 5px; border-radius: 5px; background: #0e1015; }
+
+    .mini-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
+    .mini-box { background: #0e1015; border: 1px solid var(--border); border-radius: 9px; padding: 7px; text-align: center; }
+    .curse-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-top: 6px; }
+    .curse-cell { background: #1a1d26; border: 1px solid var(--border); border-radius: 6px; padding: 4px 2px; text-align: center; font-family: var(--mono); font-size: 10px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+    .log-list { max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; }
+    .log-row { padding: 6px 8px; border-radius: 8px; background: #0e1015; border: 1px solid var(--border); font-size: 11.5px; }
+    .log-row.fail { background: var(--crimson-soft); border-color: rgba(225, 29, 72, 0.65); }
+    .log-row.ev { background: var(--green-soft); border-color: rgba(16, 185, 129, 0.6); }
+
+    /* Tables & Charts */
+    .tbl-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+    th, td { padding: 7px 6px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.07); }
+    th { color: var(--muted); font-size: 10px; text-transform: uppercase; }
+    .chart-grid { display: grid; grid-template-columns: 1fr; gap: 11px; }
+    @media (min-width: 860px) { .chart-grid { grid-template-columns: 1fr 1fr; } }
+    .canvas-box { width: 100%; height: 240px; position: relative; }
+    canvas { width: 100%; height: 100%; display: block; }
+
+    /* Modal */
+    .modal-bg {
+      position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,0.86);
+      display: flex; align-items: center; justify-content: center; padding: 12px;
+    }
+    .modal-box {
+      width: 100%; max-width: 680px; max-height: 88vh; overflow-y: auto;
+      background: var(--panel); border: 1px solid var(--crimson); border-radius: 14px; padding: 14px;
+    }
+    .modal-opt {
+      width: 100%; text-align: left; background: var(--card); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px; margin-bottom: 7px; color: var(--text);
+      cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .modal-opt:hover { background: var(--card-hover); border-color: var(--green); }
+    .loot-list { background: #0e1015; border: 1px solid var(--border); border-radius: 9px; padding: 9px; max-height: 210px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; }
+    .loot-row { display: flex; justify-content: space-between; padding: 6px 8px; border-radius: 7px; background: #1a1d26; font-size: 12px; }
+    .loot-m { background: var(--gold-soft); border: 1px solid var(--gold); color: #fde68a; font-weight: 800; }
+    .loot-s { background: var(--crimson-soft); border: 1px solid var(--crimson); color: #fecdd3; font-weight: 800; }
+    .loot-a { background: var(--green-soft); border: 1px solid var(--green); color: #a7f3d0; font-weight: 700; }
+    .warn-box { padding: 8px 10px; border-radius: 9px; background: var(--gold-soft); border: 1px solid var(--gold); color: #fde68a; font-size: 12px; margin-bottom: 9px; }
+    .err-banner { padding: 9px 12px; border-radius: 9px; background: var(--crimson-soft); border: 1px solid var(--crimson); color: #fecdd3; font-size: 12px; margin-bottom: 10px; font-family: var(--mono); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="logo">v3.1</div>
+        <div>
+          <h1>WynnLootrun Tactical Simulator v3.1 <span id="hdrCalibBadge" class="badge b-gold">⚡ Elite 49 Runs</span> <span id="hdrEngBadge" class="badge b-green">🧠 v2.6.8 Stage-Risk</span></h1>
+          <p>Radiance-Calibrated (Rad Power × Rad Chance% &amp; Clear Time Stretch) · Fix Porphy +6 Flat &amp; Equi +100%/Curse</p>
+        </div>
+      </div>
+
+      <div class="header-switches">
+        <div class="pill-switch" title="Chọn bộ hiệu chuẩn tỉ lệ Fail">
+          <button id="cBtn-ELITE_1000" class="pill-btn act-gold" onclick="setCalibMode('ELITE_1000')">⚡ Elite &gt;1000 Eff (49 Runs)</button>
+          <button id="cBtn-ALL_239" class="pill-btn" onclick="setCalibMode('ALL_239')">📊 All 239 Runs</button>
+        </div>
+        <div class="pill-switch" title="Chọn thuật toán Advisor A/B">
+          <button id="eBtn-V268" class="pill-btn act-green" onclick="setEngineMode('V268')">🧠 v2.6.8 Stage-Risk</button>
+          <button id="eBtn-LEGACY" class="pill-btn" onclick="setEngineMode('LEGACY')">📐 v2.6.6 Legacy 8-Axis</button>
+        </div>
+      </div>
+
+      <nav class="tabs">
+        <button id="tBtn-play" class="tab-btn active" onclick="switchTab('play')">🎮 Giả Lập Từng Lượt</button>
+        <button id="tBtn-mc" class="tab-btn" onclick="switchTab('mc')">🧪 Monte Carlo &amp; A/B Lab</button>
+        <button id="tBtn-cal" class="tab-btn" onclick="switchTab('cal')">📊 Mô Hình Radiance &amp; Dữ Liệu</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div id="errBanner" class="err-banner hidden"></div>
+
+    <!-- ==================== TAB 1: PLAY MODE ==================== -->
+    <section id="tab-play">
+      <div class="panel">
+        <div class="ctrl-grid">
+          <div class="field"><label for="selCamp">Camp (8 Khu vực)</label><select id="selCamp" onchange="startNewRun()"></select></div>
+          <div class="field">
+            <label for="selGoal">Goal (Mục tiêu)</label>
+            <select id="selGoal" onchange="onCfgChange()">
+              <option value="MAX_PULL" selected>MAX_PULL (Tối đa Pulls)</option>
+              <option value="CASHOUT">CASHOUT (Chốt an toàn)</option>
+              <option value="SACRIFICE_STACK">SACRIFICE_STACK (Gom Sac)</option>
+              <option value="FLYING_CHEST">FLYING_CHEST (Rương bay)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="selPreset">Strategy Preset (v2.6.8)</label>
+            <select id="selPreset" onchange="onCfgChange()">
+              <option value="STANDARD" selected>STANDARD</option>
+              <option value="TAS_LONG">TAS_LONG (Scale dài)</option>
+              <option value="TAS_SHORT">TAS_SHORT (Nhanh gọn)</option>
+              <option value="GAMBLING_BEAST">GAMBLING_BEAST</option>
+            </select>
+          </div>
+          <div class="field"><label for="selBuild">Build Preset</label><select id="selBuild" onchange="onCfgChange()"></select></div>
+          <div class="btn-row">
+            <button class="btn btn-crimson" style="flex:1;" onclick="startNewRun()">🔄 Reset Run</button>
+            <button class="btn btn-green" style="flex:1;" onclick="autoOneStep()">🤖 Auto 1 Bước</button>
+            <button class="btn btn-gold" style="flex:1;" onclick="autoFinishRun()">⏩ Auto Hết</button>
+          </div>
+        </div>
+        <div class="toggles-row">
+          <div style="display:flex; flex-wrap:wrap; gap:12px;">
+            <label class="chk-lbl"><input type="checkbox" id="chkNegHpr" checked onchange="onCfgChange()" /> <strong>Build -HPR% (Bẫy Raw HPR)</strong></label>
+            <label class="chk-lbl"><input type="checkbox" id="chkDg15" onchange="onCfgChange()" /> <strong>Dark Gray C15+ (Patch 2.2.6)</strong></label>
+            <label class="chk-lbl"><input type="checkbox" id="chkDebugObs" onchange="onCfgChange()" /> <strong>👁️ Debug: Hé lộ màu Obscured</strong></label>
+          </div>
+          <span id="deltaModeBadge" class="badge b-gold">Fail TB: -</span>
+        </div>
+      </div>
+
+      <!-- Top Tactical Status Strip -->
+      <div class="hud-grid">
+        <div class="hud-box"><div class="hud-lbl">Challenges</div><div id="hChal" class="hud-val">0 / 12</div><div id="hHead" class="hud-sub">Cap 100 · Headroom 88</div></div>
+        <div class="hud-box"><div class="hud-lbl">Timer</div><div id="hTime" class="hud-val c-green">05:00</div><div id="hTimeSub" class="hud-sub">Cap 15:00</div></div>
+        <div class="hud-box"><div class="hud-lbl">Choices / Rerolls</div><div id="hChoice" class="hud-val">3/6 · 2 RR</div><div class="hud-sub">Base 3 · Max 6</div></div>
+        <div class="hud-box"><div class="hud-lbl">Pulls / Eff Pulls</div><div id="hPulls" class="hud-val c-gold">0 / 0</div><div id="hRrSac" class="hud-sub">End RR: 0 · Sac: 0</div></div>
+        <div class="hud-box"><div class="hud-lbl">Curses / Rad Threat</div><div id="hCurse" class="hud-val c-crimson">0C / RT 0.0</div><div id="hEhp" class="hud-sub">Mob EHP: 1.00x</div></div>
+        <div class="hud-box"><div class="hud-lbl">Boons &amp; Potency</div><div id="hBoon" class="hud-val c-green">0B (0%)</div><div id="hBoonScore" class="hud-sub">Score: 0.00</div></div>
+        <div class="hud-box"><div class="hud-lbl">Avg Clear Pace</div><div id="hPace" class="hud-val c-gold">~66s/ch</div><div id="hSurv" class="hud-sub">Surv Next: 99.6%</div></div>
+      </div>
+
+      <!-- Dedicated Remain Pills -->
+      <div id="remainBar" class="remain-bar"></div>
+
+      <!-- v2.6.8 Stage-Risk Tactical HUD Panel -->
+      <div id="stageRiskHud" class="sr-panel"></div>
+
+      <!-- Active Mission & Trial -->
+      <div class="obj-grid">
+        <div id="cardMission" class="obj-card"></div>
+        <div id="cardTrial" class="obj-card"></div>
+      </div>
+
+      <!-- Main Play Split -->
+      <div class="play-split">
+        <div>
+          <div class="panel">
+            <div class="panel-head">
+              <span>Lựa Chọn Beacon <span id="turnBadge" class="badge b-crimson">Challenge #1</span></span>
+              <button class="btn" style="min-height:30px; padding:3px 9px; font-size:11px;" onclick="openChestModal(true)">🎁 Mở Rương / Chốt Run</button>
+            </div>
+
+            <div class="advisor-bar">
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; flex:1;">
+                <span id="advVerdict" class="verdict v-keep">KEEP #1</span>
+                <span id="advReason" style="font-size:12px;">Đang phân tích...</span>
+              </div>
+              <button id="btnReroll" class="btn" style="min-height:34px; padding:4px 10px; font-size:11.5px;" onclick="rerollOffers()">
+                🔄 Reroll Beacon (<span id="rrSpan" class="mono">2</span>)
+              </button>
+            </div>
+
+            <div id="noRepWarn" class="warn-box hidden"></div>
+            <div id="offerGrid" class="offer-grid"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head"><span>Nhật Ký Run (Virtual Mobs / Radiant / Chests / Opal / Equi)</span><span id="logBadge" class="badge">0 dòng</span></div>
+            <div id="logList" class="log-list"></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="panel">
+            <div class="panel-head"><span>Quái, Radiance &amp; Tốc Độ Clear</span><span id="campBadge" class="badge b-crimson">HARD</span></div>
+            <div class="mini-3">
+              <div class="mini-box"><div class="hud-lbl">Mob EHP</div><div id="sEhp" class="mono c-crimson" style="font-weight:800; font-size:14.5px;">1.00x</div></div>
+              <div class="mini-box"><div class="hud-lbl">Mob DMG</div><div id="sDmg" class="mono c-gold" style="font-weight:800; font-size:14.5px;">1.00x</div></div>
+              <div class="mini-box"><div class="hud-lbl">DR / Rad%</div><div id="sDr" class="mono" style="font-weight:800; font-size:13px;">0% / 0%</div></div>
+            </div>
+            <div style="background:#0e1015; border:1px solid var(--border); border-radius:9px; padding:8px; margin-bottom:8px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; flex-wrap:wrap; gap:4px;">
+                <span>Tổng Curses: <strong id="sCurseTot" class="mono c-crimson">0</strong></span>
+                <span id="sRadBadge" class="badge b-green">Rad Threat: 0.0 (RP 0)</span>
+              </div>
+              <div class="curse-5">
+                <div class="curse-cell"><div class="c-muted">HP</div><div id="cHp">0</div></div>
+                <div class="curse-cell"><div class="c-muted">DMG</div><div id="cDm">0</div></div>
+                <div class="curse-cell"><div class="c-muted">RES</div><div id="cRs">0</div></div>
+                <div class="curse-cell"><div class="c-muted">RAD</div><div id="cRp">0</div></div>
+                <div class="curse-cell"><div class="c-muted">R%</div><div id="cRc">0</div></div>
+              </div>
+              <div style="margin-top:6px; font-size:11px; display:flex; justify-content:space-between;" class="mono">
+                <span class="c-muted">Thời gian TB / chall:</span>
+                <strong id="sPaceDetail" class="c-gold">~66s (+0s Rad%)</strong>
+              </div>
+              <div id="taskFailChips" class="chips"></div>
+            </div>
+            <div style="background:#0e1015; border:1px solid rgba(16,185,129,0.35); border-radius:9px; padding:8px;">
+              <div style="display:flex; justify-content:space-between; font-size:12px;">
+                <span>Hiệu Lực Boon (Option 2)</span><strong id="sBoon" class="mono c-green">0.00</strong>
+              </div>
+              <div class="prog-track"><div id="sBoonBar" class="prog-fill" style="width:0%"></div></div>
+              <div id="sEquiBadge" class="c-violet hidden" style="font-size:11px; margin-top:5px; font-weight:700;"></div>
+              <div id="sUltWarn" class="c-crimson hidden" style="font-size:11px; margin-top:4px; font-weight:700;">⚠️ TẮT BOON (Ultimate Sacrifice: BoonScore = 0)!</div>
+              <div id="sHprWarn" class="c-crimson hidden" style="font-size:11px; margin-top:4px; font-weight:700;">⚠️ Dính bẫy Raw HPR (+0.75 Fail logit/Boon)!</div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head"><span>Missions, Trials &amp; Boons</span><span id="invBadge" class="badge">0/4M · 0T · 0B</span></div>
+            <div class="hud-lbl">Completed Missions</div>
+            <div id="invMissions" class="chips" style="margin-bottom:8px;"></div>
+            <div class="hud-lbl">Completed Trials</div>
+            <div id="invTrials" class="chips" style="margin-bottom:8px;"></div>
+            <div class="hud-lbl">Boons (Potency &amp; Stack%)</div>
+            <div id="invBoons" class="chips"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: MONTE CARLO & A/B LAB ==================== -->
+    <section id="tab-mc" class="hidden">
+      <div class="panel">
+        <div class="panel-head">
+          <span>Monte Carlo &amp; A/B Benchmark Lab</span>
+          <span id="mcModeBadge" class="badge b-green">🧠 v2.6.8 Stage-Risk · ⚡ Elite 49 Runs</span>
+        </div>
+        <div class="ctrl-grid">
+          <div class="field"><label for="mcCamp">Camp</label><select id="mcCamp"></select></div>
+          <div class="field">
+            <label for="mcGoal">Goal</label>
+            <select id="mcGoal">
+              <option value="MAX_PULL" selected>MAX_PULL</option>
+              <option value="CASHOUT">CASHOUT</option>
+              <option value="SACRIFICE_STACK">SACRIFICE_STACK</option>
+              <option value="FLYING_CHEST">FLYING_CHEST</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="mcPreset">Strategy Preset</label>
+            <select id="mcPreset">
+              <option value="STANDARD" selected>STANDARD</option>
+              <option value="TAS_LONG">TAS_LONG</option>
+              <option value="TAS_SHORT">TAS_SHORT</option>
+              <option value="GAMBLING_BEAST">GAMBLING_BEAST</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="mcCount">Số lượng Run</label>
+            <select id="mcCount">
+              <option value="200">200 runs</option>
+              <option value="500" selected>500 runs</option>
+              <option value="1000">1,000 runs</option>
+              <option value="2000">2,000 runs</option>
+            </select>
+          </div>
+          <div class="btn-row">
+            <button id="btnMcRun" class="btn btn-green" style="flex:1;" onclick="runMonteCarlo()">▶ Chạy Mô Phỏng</button>
+            <button id="btnMcAB" class="btn btn-gold" style="flex:1;" onclick="runABBenchmark()">⚔️ A/B: v2.6.8 vs v2.6.6 (250 vs 250)</button>
+          </div>
+        </div>
+        <div id="mcProgWrap" class="hidden" style="margin-top:9px;">
+          <div style="display:flex; justify-content:space-between; font-size:11px;" class="mono"><span id="mcProgLbl">Đang chạy...</span><span id="mcProgPct">0%</span></div>
+          <div class="prog-track"><div id="mcProgBar" class="prog-fill" style="width:0%"></div></div>
+        </div>
+      </div>
+
+      <div id="abPanel" class="panel hidden">
+        <div class="panel-head"><span>⚔️ Kết Quả A/B Benchmark: v2.6.8 Stage-Risk vs v2.6.6 Legacy 8-Axis</span><span id="abMeta" class="badge b-green"></span></div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Chỉ số Hiệu Năng</th><th>🧠 v2.6.8 Stage-Risk</th><th>📐 v2.6.6 Legacy 8-Axis</th><th>Chênh lệch (v2.6.8 - Legacy)</th></tr></thead>
+            <tbody id="abBody" class="mono"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="mcResWrap" class="hidden">
+        <div class="hud-grid">
+          <div class="hud-box"><div class="hud-lbl">Med / Avg Chals</div><div id="kChal" class="hud-val">-</div><div id="kC90" class="hud-sub">-</div></div>
+          <div class="hud-box"><div class="hud-lbl">Med / Mean Eff Pulls</div><div id="kEff" class="hud-val c-green">-</div><div id="kPulls" class="hud-sub">-</div></div>
+          <div class="hud-box"><div class="hud-lbl">Fail Rate / Chal</div><div id="kFail" class="hud-val c-crimson">-</div><div id="kFailEmp" class="hud-sub">-</div></div>
+          <div class="hud-box"><div class="hud-lbl">Avg Clear Time</div><div id="kPace" class="hud-val c-gold">-</div><div id="kRrSac" class="hud-sub">-</div></div>
+          <div class="hud-box"><div class="hud-lbl">Missions / Trials</div><div id="kObj" class="hud-val">-</div><div id="kVan" class="hud-sub">-</div></div>
+          <div class="hud-box"><div class="hud-lbl">Gray Sticky / Obs</div><div id="kMono" class="hud-val c-violet">-</div><div id="kBail" class="hud-sub">-</div></div>
+          <div class="hud-box"><div class="hud-lbl">Mythics / 100 Runs</div><div id="kMyth" class="hud-val c-green">-</div><div class="hud-sub">1/25,000 Eff</div></div>
+        </div>
+        <div class="chart-grid">
+          <div class="panel">
+            <div class="panel-head"><span>1. Fail % Theo Mốc Rad Threat / Curses (Sim vs 49 Elite)</span><span class="badge"><span style="color:#34d399;">■ Sim</span> <span style="color:#fbbf24;">-- 49 Elite</span></span></div>
+            <div class="canvas-box"><canvas id="cCurse"></canvas></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><span>2. Thời Gian TB / Challenge (giây) Theo Radiant Chance %</span><span class="badge"><span style="color:#fbbf24;">■ Avg Sec/Ch</span></span></div>
+            <div class="canvas-box"><canvas id="cRadTime"></canvas></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: RADIANCE MODEL & DATA ==================== -->
+    <section id="tab-cal" class="hidden">
+      <div class="panel">
+        <div class="panel-head">
+          <span>1. So Sánh Mô Hình Fail: Curse-Heavy (Cũ) vs Radiance-Driven (v3.1)</span>
+          <div class="btn-row">
+            <button class="btn btn-gold" style="min-height:30px; padding:4px 10px; font-size:11px;" onclick="exportSimModel()">⬇ Tải sim_model_v31.json</button>
+            <button class="btn btn-green" style="min-height:30px; padding:4px 10px; font-size:11px;" onclick="exportRunLog()">⬇ Tải Replay Log JSON</button>
+          </div>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Tham số</th><th>⚡ ELITE_1000 (v3.1)</th><th>📊 ALL_239 (v3.1)</th><th>Cơ chế tác động</th></tr></thead>
+            <tbody id="tblLogistic" class="mono"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><span>2. Bảng Kịch Bản Thực Nghiệm: Curse Thường Cao vs Radiance Cao (Silent Expanse · C60 · 10 Boons)</span></div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Kịch bản</th><th>Curses (HP/DMG/RES/RP/R%)</th><th>Rad Threat</th><th>Slay Fail%</th><th>Defend Fail%</th><th>Loot Fail%</th><th>Thời gian TB (Slay)</th></tr></thead>
+            <tbody id="tblScenarios" class="mono"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><span>3. Bảng 8 Camp &amp; Tốc Độ Cơ Bản (Zero-Rad Baseline)</span></div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Camp</th><th>Tier</th><th>HP / DMG /ch</th><th>Timer/ch</th><th>Base Clear Sec</th><th>Elite Fail%</th></tr></thead>
+            <tbody id="tblCamps" class="mono"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL -->
+  <div id="modalBg" class="modal-bg hidden">
+    <div class="modal-box">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:10px;">
+        <div>
+          <h3 id="mTitle" style="margin:0; font-size:15.5px;">Modal</h3>
+          <div id="mSub" class="c-muted" style="font-size:12px; margin-top:2px;"></div>
+        </div>
+        <button id="mClose" class="btn hidden" style="min-height:30px; padding:3px 9px; font-size:11.5px;" onclick="closeModal()">Đóng</button>
+      </div>
+      <div id="mBody"></div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. CALIBRATION & GAME CATALOGS (v3.1 RADIANCE-DRIVEN + v2.6.8 STAGE-RISK)
+    // =========================================================================
+    let activeCalib = "ELITE_1000";
+    let activeEngine = "V268";
+    const GRAY_SKIP_CAP = 14;
+    const EQUILIBRIUM_MAX_BONUS_PCT = 600;
+
+    const TASK_RAD_FAIL_MULT = { "Defend": 1.35, "Slay": 1.25, "Loot Chests": 0.75, "Destroy Objective": 0.65 };
+    const TASK_TIME_MULT     = { "Destroy Objective": 0.78, "Loot Chests": 0.85, "Slay": 1.15, "Defend": 1.25 };
+    const TASK_RAD_TIME_MULT = { "Slay": 1.00, "Defend": 1.00, "Destroy Objective": 0.55, "Loot Chests": 0.55 };
+
+    const CALIB = {
+      ELITE_1000: {
+        name: "⚡ Elite >1000 Eff (49 Runs)",
+        short: "⚡ Elite 49 Runs",
+        empFail: 0.0208,
+        medPot: 309,
+        L: {
+          intercept: -6.75, wEhp: 0.32, wCur: 0.03, wBoon: -0.30, radBase: 0.24, radThreshScale: 1.00,
+          taskW: { "Loot Chests": 0.0, "Slay": 0.65, "Defend": 0.80, "Destroy Objective": -0.45 },
+          campW: { HARD: 0.85, STANDARD: 0.0, EASY: -0.65 }
+        },
+        builds: {
+          STANDARD:     { label: "Standard Elite (0.00)", off: 0.00 },
+          TANKY_META:   { label: "Tanky Meta Riftwalker (-0.45)", off: -0.45 },
+          GLASS_CANNON: { label: "Glass Cannon (+0.55)", off: 0.55 }
+        },
+        tasks: {
+          "Loot Chests":       { p: 0.4861, mobs: [8, 18],  ch: [4, 7] },
+          "Slay":              { p: 0.2650, mobs: [22, 38], ch: [2, 4] },
+          "Defend":            { p: 0.1338, mobs: [26, 42], ch: [2, 4] },
+          "Destroy Objective": { p: 0.1151, mobs: [14, 26], ch: [2, 4] }
+        },
+        campFail: { SILENT_EXPANSE: 0.0273, FRUMA_EAST: 0.0563, FRUMA_WEST: 0.0119, SKY: 0.0248, COTL_SOUTH: 0.0151, COTL_NORTH: 0.0000, MOLTEN: 0.0135, CORKUS: 0.0012 },
+        rtLbl: ["RT 0", "RT 1-4", "RT 5-10", "RT 11-18", "RT 19+"],
+        empRt: [0.006, 0.014, 0.028, 0.058, 0.095]
+      },
+      ALL_239: {
+        name: "📊 All 239 Runs (9.917 Chall)",
+        short: "📊 All 239 Runs",
+        empFail: 0.0350,
+        medPot: 275,
+        L: {
+          intercept: -6.15, wEhp: 0.42, wCur: 0.04, wBoon: -0.35, radBase: 0.30, radThreshScale: 1.15,
+          taskW: { "Loot Chests": 0.0, "Slay": 0.65, "Defend": 0.80, "Destroy Objective": -0.45 },
+          campW: { HARD: 0.85, STANDARD: 0.0, EASY: -0.65 }
+        },
+        builds: {
+          STANDARD:     { label: "Standard Elite (0.00)", off: 0.00 },
+          TANKY_META:   { label: "Tanky Meta Riftwalker (-0.45)", off: -0.45 },
+          GLASS_CANNON: { label: "Glass Cannon (+0.55)", off: 0.55 }
+        },
+        tasks: {
+          "Loot Chests":       { p: 0.4920, mobs: [8, 18],  ch: [4, 7] },
+          "Slay":              { p: 0.2602, mobs: [22, 38], ch: [2, 4] },
+          "Defend":            { p: 0.1330, mobs: [26, 42], ch: [2, 4] },
+          "Destroy Objective": { p: 0.1149, mobs: [14, 26], ch: [2, 4] }
+        },
+        campFail: { SILENT_EXPANSE: 0.0566, FRUMA_EAST: 0.0453, FRUMA_WEST: 0.0438, SKY: 0.0332, COTL_SOUTH: 0.0354, COTL_NORTH: 0.0000, MOLTEN: 0.0124, CORKUS: 0.0081 },
+        rtLbl: ["RT 0", "RT 1-4", "RT 5-10", "RT 11-18", "RT 19+"],
+        empRt: [0.014, 0.028, 0.052, 0.088, 0.135]
+      }
+    };
+
+    const CAMPS = {
+      SILENT_EXPANSE: { name: "Silent Expanse", hp: 0.22, dmg: 0.12, sec: 210, medSec: 67, tier: "HARD" },
+      FRUMA_EAST:     { name: "Fruma East",     hp: 0.20, dmg: 0.11, sec: 300, medSec: 85, tier: "HARD" },
+      FRUMA_WEST:     { name: "Fruma West",     hp: 0.20, dmg: 0.11, sec: 300, medSec: 88, tier: "HARD" },
+      SKY:            { name: "Sky Islands",    hp: 0.16, dmg: 0.10, sec: 180, medSec: 64, tier: "STANDARD" },
+      COTL_SOUTH:     { name: "CotL South",     hp: 0.14, dmg: 0.08, sec: 165, medSec: 61, tier: "STANDARD" },
+      COTL_NORTH:     { name: "CotL North",     hp: 0.14, dmg: 0.08, sec: 165, medSec: 59, tier: "STANDARD" },
+      MOLTEN:         { name: "Molten Heights", hp: 0.15, dmg: 0.09, sec: 150, medSec: 62, tier: "EASY" },
+      CORKUS:         { name: "Corkus",         hp: 0.12, dmg: 0.07, sec: 180, medSec: 81, tier: "EASY" }
+    };
+
+    const CAMPS = {
+      SILENT_EXPANSE: { name: "Silent Expanse", hp: 0.22, dmg: 0.12, sec: 210, medSec: 66.4, tier: "HARD" },
+      FRUMA_EAST:     { name: "Fruma East",     hp: 0.20, dmg: 0.11, sec: 300, medSec: 80.4, tier: "HARD" },
+      FRUMA_WEST:     { name: "Fruma West",     hp: 0.20, dmg: 0.11, sec: 300, medSec: 87.6, tier: "HARD" },
+      SKY:            { name: "Sky Islands",    hp: 0.16, dmg: 0.10, sec: 180, medSec: 62.8, tier: "STANDARD" },
+      COTL_SOUTH:     { name: "CotL South",     hp: 0.14, dmg: 0.08, sec: 165, medSec: 63.5, tier: "STANDARD" },
+      COTL_NORTH:     { name: "CotL North",     hp: 0.14, dmg: 0.08, sec: 165, medSec: 59.1, tier: "STANDARD" },
+      MOLTEN:         { name: "Molten Heights", hp: 0.15, dmg: 0.09, sec: 150, medSec: 71.5, tier: "EASY" },
+      CORKUS:         { name: "Corkus",         hp: 0.12, dmg: 0.07, sec: 180, medSec: 81.3, tier: "EASY" }
+    };
+
+    const BEACONS = {
+      BLUE:      { name: "Blue",      col: "#2dd4bf", vals: [100, 200, 300, 400] },
+      PURPLE:    { name: "Purple",    col: "#c084fc", vals: [2, 4, 6, 8] },
+      YELLOW:    { name: "Yellow",    col: "#eab308", vals: [2, 3, 4, 5] },
+      ORANGE:    { name: "Orange",    col: "#f97316", vals: [10, 15, 20, 25] },
+      PINK:      { name: "Pink",      col: "#ec4899", vals: [2, 3, 4, 5] },
+      WHITE:     { name: "White",     col: "#f8fafc", vals: [15, 20, 25, 30] },
+      AQUA:      { name: "Aqua",      col: "#10b981", vals: [1, 2, 3, 3] },
+      GREEN:     { name: "Green",     col: "#22c55e", vals: [210, 330, 450, 570] },
+      RED:       { name: "Red",       col: "#e11d48", vals: [6, 9, 12, 15] },
+      GRAY:      { name: "Gray",      col: "#9ca3af", vals: [3, 4, 5, 5] },
+      VIOLET:    { name: "Violet",    col: "#a855f7", vals: [10, 8, 6, 4] },
+      RAINBOW:   { name: "Rainbow",   col: "#f472b6", vals: [15, 20, 25, 30] },
+      DARK_GRAY: { name: "Dark Gray", col: "#52525b", vals: [2, 3, 4, 5] },
+      CRIMSON:   { name: "Crimson",   col: "#be123c", vals: [2, 3, 4, 4] }
+    };
+
+    const PHASE_W = {
+      C01_09:   { BLUE: 0.1667, PURPLE: 0.1780, YELLOW: 0.1967, GREEN: 0.0609, RED: 0.0619, ORANGE: 0.0997, AQUA: 0.1135, PINK: 0.0830, WHITE: 0.0278 },
+      C10_19:   { BLUE: 0.1421, PURPLE: 0.1705, YELLOW: 0.1755, GREEN: 0.0732, RED: 0.0721, ORANGE: 0.0527, AQUA: 0.1508, PINK: 0.0549, VIOLET: 0.0448, WHITE: 0.0157, RAINBOW: 0.0067 },
+      C20_70:   { BLUE: 0.1213, PURPLE: 0.1651, YELLOW: 0.1854, GREEN: 0.0796, RED: 0.0722, ORANGE: 0.0346, AQUA: 0.1544, PINK: 0.0418, VIOLET: 0.0460, DARK_GRAY: 0.0471, WHITE: 0.0028, RAINBOW: 0.0134, CRIMSON: 0.0144 },
+      C71_PLUS: { BLUE: 0.1314, PURPLE: 0.1660, YELLOW: 0.2075, GREEN: 0.0885, RED: 0.0358, ORANGE: 0.0538, AQUA: 0.1815, PINK: 0.0623, VIOLET: 0.0552, DARK_GRAY: 0.0070, WHITE: 0.0002, RAINBOW: 0.0083, CRIMSON: 0.0003 }
+    };
+
+    // 7 Standard Mission Objectives (NO KILL_MOBS)
+    const M_OBJ_POOL = [
+      { type: "COMPLETE_CHALS", min: 3, max: 4, lbl: t => `Hoàn thành ${t} Challenges` },
+      { type: "BLUE_BEACONS", min: 2, max: 3, lbl: t => `Chọn ${t} Blue Beacons` },
+      { type: "PURPLE_OR_BLUE", min: 2, max: 3, lbl: t => `Chọn ${t} Purple hoặc Blue` },
+      { type: "GAIN_PULLS", min: 10, max: 16, lbl: t => `Nhận +${t} Pulls` },
+      { type: "GAIN_CURSES", min: 6, max: 10, lbl: t => `Nhận +${t} Curses` },
+      { type: "GAIN_TIME", min: 300, max: 540, step: 60, lbl: t => `Nhận +${t}s Timer` },
+      { type: "OPEN_CHESTS", min: 8, max: 14, lbl: t => `Mở ${t} Rương thường` }
+    ];
+
+    const MISSIONS = {
+      HIGH_SPIRITS:       { name: "High Spirits",       w: 0.0554, safeDel: false, tier: 82, desc: "Vibrant tự nhiên 44.11%." },
+      MATERIALISM:        { name: "Materialism",        w: 0.0506, safeDel: false, tier: 42, desc: "+2 Flying Chests mỗi Challenge." },
+      BACKUP_BEAT:        { name: "Backup Beat",        w: 0.0479, safeDel: false, tier: 68, desc: "+1 Reroll mỗi 300s nhận." },
+      REQUIEM:            { name: "Requiem",            w: 0.0455, safeDel: false, tier: 64, desc: "Đóng băng Curse/Scale 15:00 (xóa Dark Gray sớm = MẤT)." },
+      CLEANSING_GREED:    { name: "Cleansing Greed",    w: 0.0451, safeDel: false, tier: 56, desc: "Cleanse 2 Curse mỗi Flying Chest." },
+      ORPHIONS_GRACE:     { name: "Orphion's Grace",    w: 0.0437, safeDel: false, tier: 86, desc: "+15% hiệu lực Boons." },
+      REDEMPTION:         { name: "Redemption",         w: 0.0424, safeDel: true,  tier: 88, desc: "+1 End Sac & +10 Pulls (SAFE Dark Gray Keep)." },
+      INNER_PEACE:        { name: "Inner Peace",        w: 0.0417, safeDel: false, tier: 76, desc: "Giảm 33% Curse từ Beacon (KHÔNG giảm Porphy +6)." },
+      TEMPORAL_SPUR:      { name: "Temporal Spur",      w: 0.0400, safeDel: false, tier: 52, desc: "+2 Pulls/ch, -35s Timer/ch." },
+      HIGH_ROLLER:        { name: "High Roller",        w: 0.0396, safeDel: true,  tier: 92, desc: "+1 End Reroll (SAFE Dark Gray Keep)." },
+      BALANCING_ACT:      { name: "Balancing Act",      w: 0.0396, safeDel: false, tier: 85, desc: "Tẩy 2 Curse nhóm cao nhất/ch." },
+      OPAL_OFFERING:      { name: "Opal Offering",      w: 0.0389, safeDel: false, tier: 84, desc: "Đốt Boon thấp nhất khi nhận Curse → Pulls." },
+      TRAINING_ARC:       { name: "Training Arc",       w: 0.0358, safeDel: false, tier: 72, desc: "+5 Pulls cho Violet Beacon." },
+      HOARDER:            { name: "Hoarder",            w: 0.0348, safeDel: false, tier: 40, desc: "+2 Rương thường khi Loot Chests." },
+      THRILL_SEEKER:      { name: "Thrill Seeker",      w: 0.0348, safeDel: false, tier: 74, desc: "1+min(3,floor(streak/6)) Pulls/ch (Green reset)." },
+      PORPHYROPHOBIA:     { name: "Porphyrophobia",     w: 0.0324, safeDel: false, tier: 94, desc: "2x Purple Pulls; Violet trong offer -> +6 Curses phẳng!" },
+      KNIFE_EDGE:         { name: "Knife Edge",         w: 0.0321, safeDel: false, tier: 76, desc: "Khi Rem<=7: +max(0, 7-remAfter) Pulls/ch." },
+      CHRONOKINESIS:      { name: "Chronokinesis",      w: 0.0314, safeDel: false, tier: 66, desc: "+1 Pull mỗi 3 Rương thường." },
+      INTEREST_SCHEME:    { name: "Interest Scheme",    w: 0.0290, safeDel: false, tier: 54, desc: "+2 Pulls mỗi Yellow Flying Chest." },
+      GOURMAND:           { name: "Gourmand",           w: 0.0286, safeDel: false, tier: 68, desc: "+1 Reroll/5ch & +10% Vibrant." },
+      STASIS:             { name: "Stasis",             w: 0.0262, safeDel: false, tier: 58, desc: "Giảm 30% thời gian mỗi Challenge." },
+      RADIANT_HUNTER:     { name: "Radiant Hunter",     w: 0.0242, safeDel: false, tier: 88, desc: "+2 Pulls & Cleanse 1C khi hạ Radiant." },
+      JESTERS_TRICK:      { name: "Jester's Trick",     w: 0.0232, safeDel: false, tier: 64, desc: "Yellow thưởng thêm Pulls hoặc Reroll." },
+      BRASS_TACKS:        { name: "Brass Tacks",        w: 0.0221, safeDel: false, tier: 62, desc: "+15% an toàn combat & Blue tẩy 1C." },
+      OSTINATO:           { name: "Ostinato",           w: 0.0208, safeDel: false, tier: 70, desc: "+25% hiệu lực Boon trùng loại." },
+      ROUTE_INDIGO:       { name: "Route Indigo",       w: 0.0208, safeDel: false, tier: 80, desc: "Purple/Blue tối thiểu T2 nhưng bị Obscured!" },
+      SACRIFICIAL_RITUAL: { name: "Sacrificial Ritual", w: 0.0194, safeDel: false, tier: 82, desc: "+3 Rem Chals & -1 Pull/ch khi Headroom>0." },
+      EQUILIBRIUM:        { name: "Equilibrium",        w: 0.0146, safeDel: false, tier: 90, desc: "+100% Boon Potency mỗi Curse nhận vào (max +600%), xả vào Blue (max 1000%)." },
+      KINGS_COURT:        { name: "King's Court",       w: 0.0091, safeDel: false, tier: 92, desc: "+1 Crimson cap & mở sớm (Bảo vệ khỏi Dark Gray tới 3 Trials)." },
+      BELEZA_PURA:        { name: "Beleza Pura",        w: 0.0091, safeDel: false, tier: 90, desc: "Aqua trong offer -> các Beacon khác +1 Tier!" },
+      OPTIMISM:           { name: "Optimism",           w: 0.0084, safeDel: false, tier: 78, desc: "+1 Reroll mỗi 4 Challenges." },
+      EXORCIST:           { name: "Exorcist",           w: 0.0077, safeDel: false, tier: 84, desc: "Violet thanh tẩy Curse thay vì cộng." },
+      COMPLETE_CHAOS:     { name: "Complete Chaos",     w: 0.0053, safeDel: false, tier: 95, desc: "Mini-beacon miễn phí mỗi Challenge." }
+    };
+
+    const TRIALS = {
+      HUBRIS:             { name: "Hubris",             w: 0.0976, obj: "SURVIVE",  target: 12,  tier: 88, lbl: "Sống sót 12 ch (Fail 1 = HỎNG Trial!)", desc: "+1 End RR & +1 End Sac." },
+      ULTIMATE_SACRIFICE: { name: "Ultimate Sacrifice", w: 0.0691, obj: "SURVIVE",  target: 12,  tier: 82, lbl: "12 ch (TẮT toàn bộ Boon = 0!)", desc: "+2 End Sacrifices." },
+      SIDE_HUSTLE:        { name: "Side Hustle",        w: 0.0627, obj: "CHESTS",   target: 30,  tier: 72, lbl: "Mở 30 rương (Trần Timer 75s!)", desc: "+2 End Rerolls." },
+      CHRONOTRIGGER:      { name: "Chronotrigger",      w: 0.0627, obj: "SURVIVE",  target: 12,  tier: 84, lbl: "12 ch (Đóng băng Camp Timer)", desc: "Xong: Green rút Timer → +ceil(pulls*0.015*(sec/120))." },
+      ALL_IN:             { name: "All In",             w: 0.0407, obj: "SURVIVE",  target: 12,  tier: 86, lbl: "12 ch (2x Curse nhận vào!)", desc: "Đổi 1 End Sac → +3 End Rerolls cuối run." },
+      LIGHTS_OUT:         { name: "Lights Out",         w: 0.0717, obj: "RADIANT",  target: 15,  tier: 85, lbl: "Hạ 15 Quái Radiant", desc: "+3 Pulls/Rad Curse & tẩy sạch Rad Curses." },
+      SPREZZATURA:        { name: "Sprezzatura",        w: 0.0653, obj: "CURSES",   target: 25,  tier: 84, lbl: "Delay: +1 End RR/5ch trước 25 Curses", desc: "Trì hoãn nhận Curse để gom End Rerolls." },
+      IMPERITIA:          { name: "Imperitia",          w: 0.0963, obj: "SURVIVE",  target: 12,  tier: 62, lbl: "12 ch (+5 Mana -> +0.35 Fail logit)", desc: "+2 End Sacrifices." },
+      ADRENALINE_JUNKIE:  { name: "Adrenaline Junkie",  w: 0.0846, obj: "SURVIVE",  target: 10,  tier: 80, lbl: "10 ch (Obscured -20% Boon)", desc: "+2 End Rerolls." },
+      TREASURY_BILL:      { name: "Treasury Bill",      w: 0.0678, obj: "PULLS",    target: 10,  tier: 92, lbl: "Nhận +10 Pulls (-1 Pull/40s)", desc: "Xong: +ceil(pulls * 0.60) Pulls!" },
+      WARMTH_DEVOURER:    { name: "Warmth Devourer",    w: 0.0717, obj: "PULLS",    target: 30,  tier: 70, lbl: "Nhận +30 Pulls (-1 Rem/2ch)", desc: "+1 End RR & +1 End Sac." },
+      DYING_LIGHT:        { name: "Dying Light",        w: 0.0627, obj: "BOON_POT", target: 600, tier: 68, lbl: "Nhận 600% Potency từ Blue", desc: "Mỗi Rainbow sau đó +1 End Sac." },
+      MONOCHROMOKOPIA:    { name: "Monochromokopia",    w: 0.0730, obj: "PULLS",    target: 30,  tier: 90, lbl: "Nhận +30 Pulls (Ẩn màu đã chọn 7ch!)", desc: "+1 White/Gray/DarkGray/Mission cap." },
+      GAMBLING_BEAST:     { name: "Gambling Beast",     w: 0.0743, obj: "GAMBLE",   target: 99,  tier: 65, lbl: "-55s Timer/ch -> +1 End RR mỗi ch!", desc: "Tăng tốc kết thúc run gom RR." }
+    };
+
+    const BOON_NAMES = [
+      "Persnickety", "Picky Looter", "Heavensent", "Slowrunner", "Clockworker",
+      "Looter", "Serendipity", "Bad Omen", "Midas Touch", "Killstreak",
+      "Persistent Champion", "Patient Champion", "Parsimonious", "Madman",
+      "Lightbringer", "Mob Slaughter", "Retrograde Champion"
+    ];
+    const BOON_GROUPS = [
+      { id: "EHP", label: "EHP", w: 0.16, pwr: 1.60, cls: "b-green" },
+      { id: "AGI_DEF", label: "Agi/Def", w: 0.14, pwr: 1.46, cls: "b-green" },
+      { id: "WEAKEN_ENEMY", label: "Weaken", w: 0.10, pwr: 1.34, cls: "b-gold" },
+      { id: "SPELL", label: "Spell/Dmg%", w: 0.18, pwr: 1.22, cls: "b-gold" },
+      { id: "DEX_STR", label: "Dex/Str", w: 0.14, pwr: 1.08, cls: "" },
+      { id: "MOBILITY_MANA", label: "Utility", w: 0.18, pwr: 0.78, cls: "" },
+      { id: "LOOT", label: "Loot", w: 0.10, pwr: 0.38, cls: "" }
+    ];
+
+    // =========================================================================
+    // 2. HELPERS & MATH
+    // =========================================================================
+    function fmtTime(s) {
+      const sec = Math.max(0, Math.round(s));
+      return String(Math.floor(sec / 60)).padStart(2, "0") + ":" + String(sec % 60).padStart(2, "0");
+    }
+    function randInt(a, b) { return Math.floor(Math.random() * (b - a + 1)) + a; }
+    function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+    function nCr(n, r) {
+      if (r < 0 || r > n) return 0;
+      if (r === 0 || r === n) return 1;
+      r = Math.min(r, n - r);
+      let res = 1;
+      for (let i = 1; i <= r; i++) res = (res * (n - r + i)) / i;
+      return res;
+    }
+    function wPick(entries) {
+      let tot = 0; for (const e of entries) tot += e[1];
+      let r = Math.random() * tot;
+      for (const e of entries) { r -= e[1]; if (r <= 0) return e[0]; }
+      return entries[entries.length - 1][0];
+    }
+    function opalPullsForPotency(pct) { return 1 + 2 * Math.floor(Math.max(0, pct - 100) / 50); }
+    function rollMissionObj() {
+      const s = M_OBJ_POOL[Math.floor(Math.random() * M_OBJ_POOL.length)];
+      const t = s.step ? s.min + Math.floor(Math.random() * ((s.max - s.min) / s.step + 1)) * s.step : randInt(s.min, s.max);
+      return { type: s.type, target: t, progress: 0, label: s.lbl(t) };
+    }
+
+    // =========================================================================
+    // 3. STATE, RADIANCE-DRIVEN COMBAT & CLEAR-TIME MODEL
+    // =========================================================================
+    function newState(cfg) {
+      return {
+        calib: cfg.calib || activeCalib,
+        engine: cfg.engine || activeEngine,
+        campId: cfg.campId || "SILENT_EXPANSE",
+        goal: cfg.goal || "MAX_PULL",
+        preset: cfg.preset || "STANDARD",
+        build: cfg.build || "STANDARD",
+        negHpr: !!cfg.negHpr,
+        dg15: !!cfg.dg15,
+        debugObs: !!cfg.debugObs,
+        done: 0, rem: 12, fails: 0,
+        timer: 300, pulls: 0, endRR: 0, endSac: 0,
+        rr: 2, choices: 3,
+        orangeStacks: [], aqua: 0, rainbowRem: 0, redRem: 0,
+        reqRem: 0, reqState: "OFF",
+        monoObs: {},
+        chSinceM: 0, graySticky: false, crimSticky: false,
+        graySkips: 0, crimSkips: 0, crimSkipCap: Math.random() < 0.5 ? 6 : 7,
+        rbMiss: 0, freeM1: false, noRep: [],
+        used: { WHITE: 0, BLUE: 0, GRAY: 0, DARK_GRAY: 0, CRIMSON: 0 },
+        curses: { hp: 0, dmg: 0, res: 0, rp: 0, rc: 0 },
+        actM: null, doneM: [],
+        actT: null, doneT: [],
+        pendingEquilibriumBonusPct: 0,
+        thrillStreak: 0, sprezStall: 0, warmthCnt: 0, adjDrain: 0, bbBank: 0, chBank: 0,
+        boons: [], mobs: 0, rads: 0, regCh: 0, flyCh: 0, items: 0,
+        obsSeen: 0, grayStickyHits: 0, bailoutHit: false,
+        offers: [], modal: null, qFreeC4: false,
+        ended: false, endReason: "", chestOpen: false, chestRolls: [], log: []
+      };
+    }
+
+    function hasM(st, id) { return st.doneM.includes(id); }
+    function hasAnyM(st, id) { return st.doneM.includes(id) || (st.actM && st.actM.id === id); }
+    function hasT(st, id) { return st.doneT.includes(id); }
+    function reqOn(st) { return st.reqState === "ON" && st.reqRem > 0; }
+    function totCurses(st) { const c = st.curses; return c.hp + c.dmg + c.res + c.rp + c.rc; }
+    function headroom(st) { return Math.max(0, (100 - st.fails) - (st.done + st.rem)); }
+    function phaseKey(c) { return c < 10 ? "C01_09" : c < 20 ? "C10_19" : c <= 70 ? "C20_70" : "C71_PLUS"; }
+    function totPotency(st) { return st.boons.reduce((a, b) => a + b.pot, 0); }
+
+    function boonStackPct(st, name) {
+      if (name === "Slowrunner") return st.timer < 360 ? 100 : 25;
+      if (name === "Clockworker") return Math.min(100, Math.round((st.timer / 900) * 100));
+      if (name === "Madman") return Math.min(100, Math.max(15, Math.round((totCurses(st) / 8) * 100)));
+      if (name === "Lightbringer") return Math.min(100, Math.max(20, Math.round((st.boons.length / 5) * 100)));
+      if (name === "Mob Slaughter") return Math.min(100, Math.round((st.mobs / 150) * 100));
+      if (name === "Parsimonious") return Math.min(100, Math.round((st.items / 150) * 100));
+      return 80;
+    }
+
+    function boonScore(st) {
+      if (st.actT && st.actT.id === "ULTIMATE_SACRIFICE") return 0;
+      const cal = CALIB[st.calib], cnt = {};
+      for (const b of st.boons) cnt[b.name] = (cnt[b.name] || 0) + 1;
+      let raw = 0;
+      for (const b of st.boons) {
+        let sf = Math.max(0.2, boonStackPct(st, b.name) / 100);
+        if (hasM(st, "ORPHIONS_GRACE")) sf *= 1.15;
+        const dup = (hasM(st, "OSTINATO") && cnt[b.name] > 1) ? 1 + 0.25 * (cnt[b.name] - 1) : 1;
+        raw += b.g.pwr * (b.pot / cal.medPot) * sf * dup;
+      }
+      let mult = 1 + (hasM(st, "EQUILIBRIUM") ? 0.25 : 0) + (hasM(st, "BRASS_TACKS") ? 0.15 : 0);
+      if (st.adjDrain > 0) mult *= Math.max(0.4, 1 - st.adjDrain);
+      return raw * mult;
+    }
+
+    function combatStats(st) {
+      const camp = CAMPS[st.campId], cm = reqOn(st) ? 0 : 1;
+      const dr = Math.min(0.70, 0.025 * st.curses.res * cm);
+      const ehp = (1 + camp.hp * st.done + 0.25 * st.curses.hp * cm) / Math.max(0.30, 1 - dr);
+      const dmg = 1 + camp.dmg * st.done + 0.25 * st.curses.dmg * cm;
+      const rp = Math.round(st.curses.rp * cm);
+      const radCh = Math.min(1.0, 0.025 * st.curses.rc * cm);
+      const radThreat = rp * radCh;
+      const hprCnt = st.negHpr ? st.boons.filter(b => b.rawHpr).length : 0;
+      return { ehp, dmg, dr, rp, radCh, radThreat, cTot: totCurses(st), bScore: boonScore(st), hprCnt };
+    }
+
+    // Radiance-Driven Fail Probability (v3.1: Radiant Power x Radiant Chance)
+    function failProb(st, task, calibOverride) {
+      const cal = CALIB[calibOverride || st.calib], L = cal.L, camp = CAMPS[st.campId], s = combatStats(st);
+      const tW = L.taskW[task] || 0;
+      const cW = L.campW[camp.tier] || 0;
+      const bOff = (cal.builds[st.build] || cal.builds.STANDARD).off;
+      const taskRadMult = TASK_RAD_FAIL_MULT[task] || 1.0;
+
+      let radLogit = s.radThreat * L.radBase;
+      if (s.rp >= 8 && s.radCh >= 0.25)  radLogit += 0.45 * L.radThreshScale;
+      if (s.rp >= 14 && s.radCh >= 0.45) radLogit += 0.95 * L.radThreshScale;
+      if (s.rp >= 22 && s.radCh >= 0.65) radLogit += 1.10 * L.radThreshScale;
+      let radContribution = radLogit * taskRadMult;
+      if (reqOn(st)) radContribution *= 0.5;
+
+      const trialPen = (st.actT && st.actT.id === "IMPERITIA") ? 0.45 : 0;
+      const indigoPen = (hasM(st, "ROUTE_INDIGO") && !hasM(st, "BALANCING_ACT") && !hasM(st, "EXORCIST")) ? 0.18 : 0;
+      const hprPen = s.hprCnt * 0.75;
+      const z = L.intercept + L.wEhp * Math.log1p(s.ehp) + L.wCur * (s.cTot / 20) + L.wBoon * (s.bScore / 5) +
+                tW + cW + radContribution + bOff + trialPen + indigoPen + hprPen;
+      return clamp(1 / (1 + Math.exp(-z)), 0.001, 0.95);
+    }
+
+    function avgFail(st, calibOverride) {
+      const cal = CALIB[calibOverride || st.calib];
+      let s = 0; for (const [t, sp] of Object.entries(cal.tasks)) s += failProb(st, t, calibOverride) * sp.p;
+      return s;
+    }
+
+    // Radiant Chance Time Dilation (v3.1)
+    function estimateChallengeDurationSec(st, taskType) {
+      const camp = CAMPS[st.campId], s = combatStats(st);
+      const baseSec = camp.medSec;
+      const taskMult = TASK_TIME_MULT[taskType] || 1.0;
+      const radTaskMult = TASK_RAD_TIME_MULT[taskType] || 1.0;
+      const radSlow = (0.65 * s.radCh + 0.30 * s.radCh * Math.min(1.5, s.rp / 15.0)) * radTaskMult;
+      const radTimeMult = 1 + radSlow;
+      const ehpPace = 1 + Math.min(0.22, Math.log1p(s.ehp) * 0.045);
+      const boonSpeed = 1 - Math.min(0.20, s.bScore * 0.012);
+      const stasisMult = hasM(st, "STASIS") ? 0.70 : 1.0;
+      const totalSec = Math.round(baseSec * taskMult * radTimeMult * ehpPace * boonSpeed * stasisMult);
+      const baseNoRad = Math.round(baseSec * taskMult * ehpPace * boonSpeed * stasisMult);
+      const radExtraSec = Math.max(0, totalSec - baseNoRad);
+      const radSlowPct = Math.round(radSlow * 100);
+      return { totalSec, radExtraSec, radSlowPct };
+    }
+
+    function avgDurationInfo(st) {
+      const cal = CALIB[st.calib];
+      let tot = 0, radE = 0, radPct = 0;
+      for (const [t, sp] of Object.entries(cal.tasks)) {
+        const d = estimateChallengeDurationSec(st, t);
+        tot += d.totalSec * sp.p; radE += d.radExtraSec * sp.p; radPct += d.radSlowPct * sp.p;
+      }
+      return { totalSec: Math.round(tot), radExtraSec: Math.round(radE), radSlowPct: Math.round(radPct) };
+    }
+
+    // Radiance-Driven Fail Probability (v3.1)
+    function failProb(st, task, calibOverride) {
+      if (reqOn(st)) return 0.004;
+      const cal = CALIB[calibOverride || st.calib], L = cal.L, camp = CAMPS[st.campId], s = combatStats(st);
+      const tW = L.taskW[task] || 0;
+      const cW = L.campW[camp.tier] || 0;
+      const bOff = (cal.builds[st.build] || cal.builds.STANDARD).off;
+      const taskRadMult = TASK_RAD_FAIL_MULT[task] || 1.0;
+      const radLogit = Math.min(4.2, (0.115 * s.radThreat + 0.42 * Math.pow(s.radCh, 1.35) * Math.log1p(s.rp)) * taskRadMult * L.radScale);
+      const trialPen = (st.actT && st.actT.id === "IMPERITIA") ? 0.35 : 0;
+      const hprPen = s.hprCnt * 0.75;
+      const z = L.intercept + L.wEhp * Math.log1p(s.ehp) + L.wCur * (s.cTot / 20) + L.wBoon * (s.bScore / 5) +
+                tW + cW + radLogit + bOff + trialPen + hprPen;
+      return clamp(1 / (1 + Math.exp(-z)), 0.001, 0.95);
+    }
+
+    function avgFail(st, calibOverride) {
+      const cal = CALIB[calibOverride || st.calib];
+      let s = 0; for (const [t, sp] of Object.entries(cal.tasks)) s += failProb(st, t, calibOverride) * sp.p;
+      return s;
+    }
+
+    // Radiant Chance Clear-Time Stretch (v3.1)
+    function estimateChallengeDurationSec(st, taskType) {
+      const camp = CAMPS[st.campId], s = combatStats(st);
+      const baseSec = camp.medSec;
+      const taskMult = TASK_TIME_MULT[taskType] || 1.0;
+      const radTaskMult = TASK_RAD_TIME_MULT[taskType] || 1.0;
+      const radSlow = (0.55 * s.radCh + 0.30 * s.radCh * Math.min(1.8, s.rp / 12.0)) * radTaskMult;
+      const ehpSlow = Math.min(0.20, 0.04 * Math.log1p(Math.max(0, s.ehp - 1)));
+      const boonSpeed = Math.min(0.18, 0.012 * s.bScore);
+      const stasisMult = hasM(st, "STASIS") ? 0.70 : 1.0;
+      const totalSec = Math.round(baseSec * taskMult * Math.max(0.75, 1 + radSlow + ehpSlow - boonSpeed) * stasisMult);
+      const radExtraSec = Math.round(baseSec * taskMult * radSlow * stasisMult);
+      return { totalSec, radExtraSec };
+    }
+
+    function avgDurationInfo(st) {
+      const cal = CALIB[st.calib];
+      let tot = 0, radE = 0;
+      for (const [t, sp] of Object.entries(cal.tasks)) {
+        const d = estimateChallengeDurationSec(st, t);
+        tot += d.totalSec * sp.p; radE += d.radExtraSec * sp.p;
+      }
+      return { totalSec: Math.round(tot), radExtraSec: Math.round(radE) };
+    }
+
+    // =========================================================================
+    // 4. PORTED GITHUB v2.6.8 OPTIMIZATION MODULES
+    // =========================================================================
+    const HardMaskEvaluator = {
+      effectiveMissionCap(st) { return hasT(st, "MONOCHROMOKOPIA") ? 5 : 4; },
+      totalTrialsTaken(st) { return st.doneT.length + (st.actT ? 1 : 0); },
+      maxUses(st, b) {
+        const mono = hasT(st, "MONOCHROMOKOPIA") ? 1 : 0;
+        const kc = hasAnyM(st, "KINGS_COURT") ? 1 : 0;
+        if (b === "WHITE") return 1 + mono;
+        if (b === "BLUE") return 30;
+        if (b === "GRAY") return 4 + mono;
+        if (b === "DARK_GRAY") return 2 + mono;
+        if (b === "CRIMSON") return 2 + kc;
+        return 999;
+      },
+      isSafeDarkGrayDeleteTarget(id) { return id === "HIGH_ROLLER" || id === "REDEMPTION"; },
+      isProtectedDeleteTarget(st, id) {
+        if (id === "KINGS_COURT" && this.totalTrialsTaken(st) < 3) return true;
+        if (id === "REQUIEM" && reqOn(st)) return true;
+        return ["PORPHYROPHOBIA", "EQUILIBRIUM", "BELEZA_PURA", "COMPLETE_CHAOS", "ORPHIONS_GRACE", "BALANCING_ACT", "OPAL_OFFERING"].includes(id);
+      },
+      computeDarkGrayForcedBadDeleteProb(st, tier) {
+        const n = st.doneM.length; if (n === 0) return 1.0;
+        const k = Math.min(n, BEACONS.DARK_GRAY.vals[tier]);
+        const unwanted = st.doneM.filter(id => this.isProtectedDeleteTarget(st, id)).length;
+        if (unwanted < k) return 0.0;
+        return nCr(unwanted, k) / Math.max(1, nCr(n, k));
+      }
+    };
+
+    const NextOfferProbabilityModel = {
+      survivalProbabilityNextChallenge(st, survivalRisk) {
+        return clamp(1 - avgFail(st) * (1 + survivalRisk * 0.0015), 0.05, 0.999);
+      }
+    };
+
+    const BASE_WEIGHTS = {
+      MAX_PULL:        { pulls: 1.00, surv: 0.72, time: 0.65, runway: 0.90, choice: 0.85, mission: 0.92, trial: 0.88, reroll: 0.60 },
+      CASHOUT:         { pulls: 0.95, surv: 0.95, time: 0.78, runway: 0.65, choice: 0.75, mission: 0.80, trial: 0.68, reroll: 0.70 },
+      SACRIFICE_STACK: { pulls: 0.78, surv: 0.80, time: 0.65, runway: 0.85, choice: 0.82, mission: 0.88, trial: 1.05, reroll: 0.65 },
+      FLYING_CHEST:    { pulls: 0.60, surv: 0.70, time: 0.65, runway: 0.80, choice: 0.85, mission: 0.85, trial: 0.72, reroll: 0.65 }
+    };
+
+    const DynamicWeightCalculator = {
+      compute(st) {
+        const bw = BASE_WEIGHTS[st.goal] || BASE_WEIGHTS.MAX_PULL, hr = headroom(st), s = combatStats(st);
+        const mSurv = s.radThreat >= 10 || avgFail(st) > 0.07 ? 1.45 : 1.0;
+        const mTime = st.timer < 180 ? 1.85 : st.timer < 360 ? 1.30 : 0.85;
+        const mRunway = hr > 20 && st.rem < 10 ? 1.40 : hr <= 0 ? 0.15 : 1.0;
+        const mChoice = st.choices < 5 ? 1.35 : st.choices < 6 ? 1.05 : 0.55;
+        return {
+          pulls: bw.pulls, surv: bw.surv * mSurv, time: bw.time * mTime, runway: bw.runway * mRunway,
+          choice: bw.choice * mChoice * (st.choices < 6 ? 1.25 : 0.65),
+          mission: bw.mission * (st.graySkips >= 11 ? 1.45 : 1.0),
+          trial: bw.trial * (st.crimSkips >= st.crimSkipCap - 1 ? 1.45 : 1.0),
+          reroll: bw.reroll, rainbowPoolMult: st.rainbowRem <= 2 ? 1.30 : 0.85
+        };
+      }
+    };
+
+    const RunStageEvaluator = {
+      estimateOpalBurnForBeacon(beacon, tier, st) {
+        if (!hasM(st, "OPAL_OFFERING") || st.boons.length < 2) return { burns: 0, pullsGain: 0, safe: false };
+        const addC = beacon === "PURPLE" ? BEACONS.PURPLE.vals[tier] : (beacon === "VIOLET" && !hasM(st, "EXORCIST")) ? BEACONS.VIOLET.vals[tier] : 0;
+        if (addC <= 0 || reqOn(st)) return { burns: 0, pullsGain: 0, safe: false };
+        const sorted = [...st.boons].sort((a, b) => a.pot - b.pot);
+        const minFloor = st.done < 55 ? 400 : 600;
+        let burns = 0, pullsGain = 0, remBoons = sorted.length, remPot = totPotency(st);
+        for (let i = 0; i < Math.min(2, sorted.length - 2); i++) {
+          if (remBoons - 1 < 2 || remPot - sorted[i].pot < minFloor) break;
+          remBoons--; remPot -= sorted[i].pot; burns++; pullsGain += opalPullsForPotency(sorted[i].pot);
+        }
+        return { burns, pullsGain, safe: burns > 0 };
+      },
+      computeTrialPosture(st) {
+        if (!st.actT) return "NONE";
+        const id = st.actT.id;
+        if (id === "SPREZZATURA") return "DELAY_FARM";
+        if (id === "TREASURY_BILL" && st.pulls < 120) return "DELAY_FARM";
+        if (id === "LIGHTS_OUT" && combatStats(st).radThreat < 8 && avgFail(st) < 0.08) return "DELAY_FARM";
+        if (id === "SIDE_HUSTLE" && hasM(st, "KNIFE_EDGE") && hasM(st, "THRILL_SEEKER")) return "DELAY_HOLD";
+        if (["HUBRIS", "ALL_IN", "ULTIMATE_SACRIFICE", "CHRONOTRIGGER"].includes(id)) return "SURVIVE_TEMPO";
+        return "STANDARD_FINISH";
+      },
+      evaluate(st) {
+        const s = combatStats(st), fAvg = avgFail(st), hr = headroom(st), pace = avgDurationInfo(st);
+        const estSec = pace.totalSec;
+        const paceTimerPressure = st.timer < estSec * 2.5 || (st.redRem > 0 && st.timer < 360);
+
+        const survivalRisk = clamp(Math.round(fAvg * 800 + s.radThreat * 1.6 + (st.actT && st.actT.id === "ULTIMATE_SACRIFICE" ? 28 : 0) + (s.hprCnt * 18)), 0, 100);
+        const timerRunwayRisk = clamp(Math.round((st.timer < 120 ? 85 : st.timer < 240 ? 55 : st.timer < 360 ? 28 : 8) + Math.round(s.radCh * 22) + (st.rem <= 3 && hr > 10 ? 30 : 0) + (st.actT && st.actT.id === "SIDE_HUSTLE" ? 25 : 0)), 0, 100);
+        const poolWindowRisk = clamp(Math.round((st.graySkips >= 11 ? 45 : st.graySkips >= 8 ? 22 : 0) + (st.crimSkips >= st.crimSkipCap - 1 ? 45 : 0) + (st.done >= 55 && st.done <= 70 && HardMaskEvaluator.totalTrialsTaken(st) < 2 ? 25 : 0)), 0, 100);
+        const boonDestructionRisk = clamp(Math.round(hasM(st, "OPAL_OFFERING") && st.boons.length <= 3 ? 65 : s.hprCnt > 0 ? 55 : 5), 0, 100);
+        const riskIndex = clamp(Math.round(0.38 * survivalRisk + 0.32 * timerRunwayRisk + 0.18 * poolWindowRisk + 0.12 * boonDestructionRisk), 0, 100);
+
+        let primaryCombo = "NONE", comboPower = 15;
+        if (hasM(st, "PORPHYROPHOBIA") && hasM(st, "EQUILIBRIUM")) { primaryCombo = "PORPHY_EQUI"; comboPower = 92; }
+        else if (hasT(st, "CHRONOTRIGGER") && hasM(st, "PORPHYROPHOBIA")) { primaryCombo = "CHRONO_PORPHY"; comboPower = 88; }
+        else if (hasM(st, "PORPHYROPHOBIA")) { primaryCombo = "PORPHY_SOLO"; comboPower = 72; }
+        else if (hasM(st, "OPAL_OFFERING")) { primaryCombo = "OPAL_ENGINE"; comboPower = 76; }
+        else if (hasM(st, "KNIFE_EDGE") && hasM(st, "THRILL_SEEKER")) { primaryCombo = "KNIFE_THRILL"; comboPower = 74; }
+        else if (hasM(st, "JESTERS_TRICK") && hasM(st, "INTEREST_SCHEME")) { primaryCombo = "JESTER_YELLOW"; comboPower = 68; }
+        else if (hasM(st, "OSTINATO")) { primaryCombo = "OSTINATO_BLUE"; comboPower = 64; }
+        if (hasM(st, "BELEZA_PURA")) comboPower = Math.min(100, comboPower + 12);
+        if (hasM(st, "COMPLETE_CHAOS")) comboPower = Math.min(100, comboPower + 10);
+
+        let stage = "EARLY_SETUP";
+        if (st.done < 10) stage = "EARLY_SETUP";
+        else if (st.done < 20) stage = "MID_1_TRANSITION";
+        else if (st.done <= 55 && HardMaskEvaluator.totalTrialsTaken(st) < 2) stage = "MID_2_TRIAL_WINDOW";
+        else if (st.done <= 70) stage = "MID_3_CONSOLIDATE";
+        else if (comboPower >= 75) stage = "LATE_FULL_COMBO";
+        else if (comboPower >= 48) stage = "LATE_SEMI_COMBO";
+        else stage = "LATE_SALVAGE_BAILOUT";
+
+        const opalPhase = !hasM(st, "OPAL_OFFERING") ? "OFF" : (st.boons.length < 4 || totPotency(st) < 600) ? "BUILD_STOCK" : (st.done < 60 ? "SURGICAL_BURN" : "LATE_CASHOUT");
+        const holdActiveC4Mission = st.done >= 4 && st.done <= 9 && st.actM !== null && st.doneM.length === 0;
+        const lowRunwayCritical = st.rem <= 2 && hr > 0;
+        const rainbowRefreshNeeded = st.done >= 12 && st.rainbowRem <= 2;
+        const minOrange = st.orangeStacks.length ? Math.min(...st.orangeStacks) : 99;
+        const expiringOrangeChoicesTier = minOrange <= 2 ? 2 : minOrange <= 4 ? 1 : 0;
+        const trialPosture = this.computeTrialPosture(st);
+        const missionPosture = st.actM ? (holdActiveC4Mission ? "HOLD_C4" : "COMPLETE") : "OPEN_SLOT";
+
+        const riskSignals = [];
+        if (s.radThreat >= 10) riskSignals.push(`RAD_THREAT ${s.radThreat.toFixed(1)}`);
+        if (pace.radExtraSec >= 20) riskSignals.push(`RAD_SLOW +${pace.radExtraSec}s/ch`);
+        if (timerRunwayRisk >= 45) riskSignals.push(`TIMER_PRESSURE ${timerRunwayRisk}`);
+        if (lowRunwayCritical) riskSignals.push("REM<=2 CRITICAL");
+        if (expiringOrangeChoicesTier > 0) riskSignals.push(`ORANGE_EXPIRING (${minOrange}ch)`);
+        if (st.graySkips >= 11) riskSignals.push(`GRAY_SKIP ${st.graySkips}/14`);
+        if (st.crimSkips >= st.crimSkipCap - 1) riskSignals.push(`CRIM_SKIP ${st.crimSkips}/${st.crimSkipCap}`);
+        if (stage === "LATE_SALVAGE_BAILOUT") riskSignals.push("SALVAGE_BAILOUT");
+
+        return {
+          stage, opalPhase, primaryCombo, comboPower, riskIndex, survivalRisk, timerRunwayRisk, poolWindowRisk, boonDestructionRisk,
+          holdActiveC4Mission, lowRunwayCritical, rainbowRefreshNeeded, expiringOrangeChoicesTier,
+          missionPosture, trialPosture, estimatedSecPerChal: estSec, radExtraSec: pace.radExtraSec, paceTimerPressure, riskSignals
+        };
+      }
+    };
+
+    const RushVsDelayAnalyzer = {
+      analyze(st, sr) {
+        if (!st.actT && !st.actM) return { verdict: "NONE", note: "Không có Mission/Trial đang chạy." };
+        if (st.actT) {
+          if (sr.trialPosture === "DELAY_FARM" || sr.trialPosture === "DELAY_HOLD") return { verdict: "DELAY", note: `${TRIALS[st.actT.id].name}: Delay để tối ưu giá trị (${sr.trialPosture}).` };
+          if (sr.trialPosture === "SURVIVE_TEMPO") return { verdict: "RUSH", note: `${TRIALS[st.actT.id].name}: Rush an toàn để thoát hình phạt nhanh.` };
+          return { verdict: "NEUTRAL", note: `${TRIALS[st.actT.id].name}: Tiến độ tự nhiên.` };
+        }
+        if (sr.holdActiveC4Mission) return { verdict: "DELAY", note: "C4 Mission Hold: ưu tiên Setup 6-Choice/White trước." };
+        return { verdict: "RUSH", note: `Hoàn thành ${MISSIONS[st.actM.id].name} để mở khóa hiệu ứng.` };
+      }
+    };
+
+    const StageRiskWeightOverlay = {
+      applyToBeacon(st, o, baseScore, sr, terms) {
+        let sc = baseScore, tags = [];
+        const b = o.b, v = BEACONS[b].vals[o.tier], hr = headroom(st);
+        const add = (label, val, tag) => { if (val !== 0) { sc += val; terms.push({ label, val }); if (tag) tags.push(tag); } };
+
+        if (sr.stage === "EARLY_SETUP") {
+          if (b === "ORANGE" && st.choices < 6) add("[Stage: Early 6-Choice]", 24, "EARLY 6-CHOICE");
+          if (b === "PINK" && st.rr < 3) add("[Stage: Early RR Bank]", 14, "RR BANK");
+          if (b === "WHITE" && hr > 0) add("[Stage: Early Cap Open]", 22, "CAP OPEN");
+        }
+        if (sr.stage === "LATE_SALVAGE_BAILOUT" && b === "PURPLE") add("[Stage: Salvage Bailout Pivot]", 28, "SALVAGE PURPLE");
+
+        if (b === "CRIMSON") {
+          if (v <= 2 && st.crimSkips < st.crimSkipCap - 1) add("[Macro: Crimson 1/2 Skip]", -68, "SKIP 1/2 CRIM");
+          else if (v >= 4) add("[Macro: Priority Crimson 1/4]", 26, "PRIORITY CRIM 1/4");
+          if (st.crimSkips >= st.crimSkipCap - 1) add("[Risk: Crimson Last Chance]", 42, "LAST CRIMSON");
+        }
+        if (b === "GRAY") {
+          if (sr.holdActiveC4Mission) add("[Stage: C4 Gray Hold]", -24, "HOLD C4");
+          if (st.graySkips >= 11) add("[Risk: Gray Vanish Soon]", 38, "GRAY LAST CHANCE");
+        }
+        if (b === "DARK_GRAY") {
+          const badProb = HardMaskEvaluator.computeDarkGrayForcedBadDeleteProb(st, o.tier);
+          if (badProb > 0.35) add(`[Risk: DG Bad-Del ${(badProb * 100).toFixed(0)}%]`, -Math.round(badProb * 65), "DG LOCKOUT RISK");
+          else if (st.doneM.some(id => HardMaskEvaluator.isSafeDarkGrayDeleteTarget(id))) add("[Macro: Safe DG Keep-Del]", 22, "SAFE DG DEL");
+        }
+        if (sr.opalPhase !== "OFF") {
+          const burn = RunStageEvaluator.estimateOpalBurnForBeacon(b, o.tier, st);
+          if (sr.opalPhase === "BUILD_STOCK" && b === "BLUE") add("[Opal: Build Boon Stock]", 22, "OPAL STOCK");
+          if (burn.safe) add(`[Opal: Burn ${burn.burns}B → +${burn.pullsGain}P]`, 18 + burn.pullsGain * 1.8, "OPAL SURGICAL BURN");
+          else if (b === "PURPLE" && st.boons.length <= 2) add("[Opal: Protect Last 2 Boons]", -28, "OPAL PROTECT");
+        }
+        if (hasM(st, "PORPHYROPHOBIA") && hasM(st, "EQUILIBRIUM")) {
+          const equiTarget = clamp(300 + Math.floor(st.done * 3.0), 300, 600);
+          if (b === "BLUE" && st.pendingEquilibriumBonusPct >= equiTarget) add(`[Cycle: 1P->1B Equi Cash +${st.pendingEquilibriumBonusPct}%]`, 36, "CYCLE: EQUI BLUE");
+          else if (b === "PURPLE" && st.pendingEquilibriumBonusPct < equiTarget) add("[Cycle: Charge Equi Purple]", 18, "CYCLE: CHARGE EQUI");
+        }
+        if (hasT(st, "CHRONOTRIGGER") && b === "GREEN" && st.timer >= 420) {
+          const estP = Math.ceil(st.pulls * 0.015 * (v / 120));
+          add(`[Cycle: Chrono Green +${estP}P]`, 20 + Math.min(35, estP), "CHRONO GREEN");
+        }
+        if (hasM(st, "JESTERS_TRICK") && b === "YELLOW" && st.aqua > 0) add("[Cycle: Jester Aqua->Yellow]", 18, "JESTER CYCLE");
+        if (hasM(st, "OSTINATO") && b === "BLUE") add("[Cycle: Ostinato Blue Spam]", 14, "OSTINATO BLUE");
+
+        if (b === "AQUA") {
+          if (hasM(st, "BELEZA_PURA")) add("[Aqua: Beleza Pura Self-Debuff]", -10, "BELEZA SKIP AQUA");
+          if (st.choices <= 3) add("[Aqua: Low-Choice Miss Risk]", -22, "LOW-CHOICE RISK");
+          else if (st.aqua === 0 && st.done < 75) add("[Aqua: 2-Turn Break-Even]", st.used.BLUE < 28 ? 10 : -16, "AQUA EV");
+        }
+        if (b === "BLUE" && st.aqua >= 2 && o.tier === 3) add("[Aqua: 400% Blue Cap-Save]", 16, "400% BLUE");
+
+        if (sr.lowRunwayCritical && (b === "WHITE" || b === "RED")) add("[Maint: Low Runway Rescue]", 55, "RUNWAY RESCUE");
+        if (sr.paceTimerPressure && b === "GREEN" && !hasT(st, "CHRONOTRIGGER")) add("[Maint: Pace Timer Rescue]", 48, "TIMER RESCUE");
+        if (sr.expiringOrangeChoicesTier > 0 && b === "ORANGE") add("[Maint: Refresh Expiring Orange]", 20 * sr.expiringOrangeChoicesTier, "REFRESH ORANGE");
+        if (sr.rainbowRefreshNeeded && b === "RAINBOW") add("[Maint: Rainbow Refresh]", 26, "RAINBOW REFRESH");
+
+        if (st.preset === "TAS_LONG" && (b === "WHITE" || b === "RAINBOW" || b === "ORANGE")) add("[Preset: TAS_LONG]", 10);
+        if (st.preset === "TAS_SHORT" && (b === "PURPLE" || b === "VIOLET")) add("[Preset: TAS_SHORT]", 12);
+        if (st.preset === "GAMBLING_BEAST" && (b === "GREEN" || b === "CRIMSON")) add("[Preset: GB]", 14);
+
+        if (sr.trialPosture === "DELAY_FARM" && st.actT && st.actT.id === "SPREZZATURA" && (b === "PURPLE" || b === "VIOLET")) add("[Trial: Sprezzatura Delay Curse]", -24, "DELAY CURSE");
+        if (st.actT && st.actT.id === "LIGHTS_OUT" && (o.task === "Slay" || o.task === "Defend")) add("[Trial: Lights Out Radiant Task]", 14, "RADIANT TASK");
+        if (st.actT && st.actT.id === "SIDE_HUSTLE" && b === "YELLOW") add("[Trial: Side Hustle Chests]", 32, "SIDE HUSTLE");
+
+        return { score: Math.max(1, Math.round(sc)), tags };
+      }
+    };
+
+    function scoreOfferUnified(st, o, sr) {
+      const terms = [];
+      if (o.obs && !st.debugObs) {
+        const pen = (st.actT && st.actT.id === "ADRENALINE_JUNKIE") ? -40 : 0;
+        terms.push({ label: "Base Obscured", val: 35 });
+        if (pen) terms.push({ label: "[Trial: Adrenaline Obscured]", val: pen });
+        return { score: Math.max(1, 35 + pen), tag: pen ? "Né (Adrenaline!)" : "Obscured ???", terms };
+      }
+      const dw = DynamicWeightCalculator.compute(st), b = o.b, v = BEACONS[b].vals[o.tier], hr = headroom(st);
+      let base = 36, tag = "Chuẩn";
+      if (b === "WHITE" && hr > 0) { base = Math.round((85 + v) * dw.runway); tag = "Mở Cap"; }
+      else if (b === "RAINBOW") { base = Math.round(88 * dw.rainbowPoolMult); tag = "Vibrant 100%"; }
+      else if (b === "GRAY") { base = Math.round((78 + v * 2) * dw.mission); tag = "Mission"; }
+      else if (b === "CRIMSON") { base = Math.round((76 + o.tier * 8) * dw.trial); tag = "Trial"; }
+      else if (b === "DARK_GRAY") { base = st.doneM.length >= HardMaskEvaluator.effectiveMissionCap(st) ? 74 : 42; tag = "Xóa Mission"; }
+      else if (b === "GREEN") { base = Math.round((st.timer < 180 ? 110 : 48) * dw.time); tag = "Timer"; }
+      else if (b === "ORANGE") { base = Math.round(58 * dw.choice); tag = "+Choice"; }
+      else if (b === "AQUA") { base = st.aqua < 2 ? 64 : 40; tag = "Buff Tier"; }
+      else if (b === "BLUE") { base = Math.round((62 + o.tier * 7) * dw.surv); tag = "Boon"; }
+      else if (b === "PURPLE") { base = Math.round((52 + v * 3 + (hasM(st, "PORPHYROPHOBIA") ? 18 : 0)) * dw.pulls); tag = "Pulls"; }
+      else if (b === "VIOLET") { base = Math.round((60 + (hasM(st, "EXORCIST") ? 24 : 0)) * dw.pulls); tag = hasM(st, "EXORCIST") ? "Cleanse+Pulls" : "High Pulls"; }
+      else if (b === "RED") { base = Math.round((hr > 0 && st.timer > 360 ? 64 : 26) * dw.runway); tag = "+Chals"; }
+      else if (b === "PINK") { base = Math.round((st.rr < 2 ? 62 : 40) * dw.reroll); tag = "+Rerolls"; }
+      else if (b === "YELLOW") { base = st.goal === "FLYING_CHEST" ? 78 : 40; tag = "Flying Chest"; }
+      terms.push({ label: `Base 8-Axis (${b} T${o.tier + 1})`, val: base });
+      const failPen = -Math.round(o.fail * 125 * dw.surv);
+      terms.push({ label: `Combat Fail (${(o.fail * 100).toFixed(1)}%)`, val: failPen });
+      let finalScore = Math.max(1, base + failPen);
+
+      if (st.engine === "V268" && sr) {
+        const ov = StageRiskWeightOverlay.applyToBeacon(st, o, finalScore, sr, terms);
+        finalScore = ov.score;
+        if (ov.tags.length) tag = ov.tags[0];
+      }
+      return { score: finalScore, tag, terms };
+    }
+
+    const RerollAdvisor = {
+      evaluate(st, sr) {
+        const best = st.offers.find(o => o.rank === 1) || st.offers[0];
+        if (!best || st.ended) return { verdict: "KEEP #1", cls: "v-keep", threshold: 0, reason: "Run đã kết thúc." };
+        if (st.rr <= 0) return { verdict: "KEEP #1", cls: "v-keep", threshold: 0, reason: "Hết Beacon Rerolls — chọn #1." };
+
+        const hasAnchor = st.offers.some(o => !o.obs && (o.b === "WHITE" || o.b === "RAINBOW" || (o.b === "GRAY" && st.graySkips >= 11) || (o.b === "CRIMSON" && BEACONS.CRIMSON.vals[o.tier] >= 4)));
+        if (hasAnchor) return { verdict: "KEEP #1", cls: "v-keep", threshold: 99, reason: "Tier 1 Hard Keep Anchor (White / Rainbow / Priority Gray-Crimson)." };
+
+        if ((st.timer < 120 || (st.redRem > 0 && st.timer < 360)) && !st.offers.some(o => !o.obs && o.b === "GREEN") && !st.noRep.includes("GREEN")) {
+          return { verdict: "REROLL NOW", cls: "v-reroll", threshold: 95, reason: "Khẩn cấp Timer (<120s hoặc Red-active <360s) — Reroll săn Green!" };
+        }
+        if (st.rem <= 2 && headroom(st) > 0 && !st.offers.some(o => !o.obs && (o.b === "WHITE" || o.b === "RED"))) {
+          return { verdict: "REROLL NOW", cls: "v-reroll", threshold: 92, reason: "Khẩn cấp Rem<=2 — Reroll săn White/Red cứu Runway!" };
+        }
+
+        if (st.engine === "V268" && sr && st.rr >= 2) {
+          if (sr.expiringOrangeChoicesTier === 2 && !st.offers.some(o => !o.obs && o.b === "ORANGE")) {
+            return { verdict: "REROLL?", cls: "v-maybe", threshold: 76, reason: "Tier 1.5: Orange sắp hết hạn (<=2ch) — cân nhắc Reroll giữ 6 Choices." };
+          }
+          if (st.aqua >= 2 && !st.offers.some(o => !o.obs && (o.b === "RAINBOW" || o.b === "WHITE" || o.b === "BLUE"))) {
+            return { verdict: "REROLL?", cls: "v-maybe", threshold: 74, reason: "Tier 1.5: Đang giữ Aqua>=2 — cân nhắc Reroll săn Rainbow/White/400% Blue." };
+          }
+        }
+
+        let thr = st.engine === "V268" ? 74 : 66;
+        if (st.rr === 1) thr -= 16;
+        if (hasM(st, "OPTIMISM")) thr += 6;
+        if (hasM(st, "GOURMAND")) thr += 5;
+        if (hasM(st, "BACKUP_BEAT") && (st.campId === "FRUMA_EAST" || st.campId === "FRUMA_WEST")) thr += 4;
+
+        if (best.score >= thr) return { verdict: "KEEP #1", cls: "v-keep", threshold: thr, reason: `Điểm #1 (${best.score}) >= ngưỡng ${thr}.` };
+        if (best.score >= thr - 14) return { verdict: "REROLL?", cls: "v-maybe", threshold: thr, reason: `Điểm #1 (${best.score}) sát ngưỡng ${thr} — có thể Reroll.` };
+        return { verdict: "REROLL NOW", cls: "v-reroll", threshold: thr, reason: `Điểm #1 (${best.score}) thấp hơn ngưỡng ${thr} — nên Reroll!` };
+      }
+    };
+
+    // =========================================================================
+    // 5. SIMULATION ACTIONS & OFFER GENERATOR (FIX PORPHY +6 FLAT & EQUI +100%)
+    // =========================================================================
+    function addCurses(st, raw, note, bypassInnerPeace) {
+      if (raw <= 0) return 0;
+      if (reqOn(st)) {
+        if (note) {
+          const rMsg = note.includes("Porphyrophobia") ? `🛡️ Porphyrophobia: Requiem chặn +${raw} Curses!` : `🛡️ Chặn +${raw} Curses (${note}) nhờ Requiem!`;
+          st.log.unshift({ c: st.done + 1, b: "VIOLET", t: "REQUIEM", ev: true, msg: rMsg });
+        }
+        return 0;
+      }
+      let n = raw;
+      if (!bypassInnerPeace) {
+        if (st.actT && st.actT.id === "ALL_IN") n *= 2;
+        if (hasM(st, "INNER_PEACE")) n = Math.max(1, Math.round(n * 0.67));
+      }
+      const ks = ["hp", "dmg", "res", "rp", "rc"];
+      for (let i = 0; i < n; i++) st.curses[ks[Math.floor(Math.random() * 5)]]++;
+      if (note) st.log.unshift({ c: st.done + 1, b: "VIOLET", t: "CURSE", fail: true, msg: `${note}: +${n} Curses` });
+
+      // FIX EQUILIBRIUM: +100% Boon Potency per Curse gained (cap +600%)
+      if (hasM(st, "EQUILIBRIUM")) {
+        const gainPct = n * 100;
+        st.pendingEquilibriumBonusPct = Math.min(EQUILIBRIUM_MAX_BONUS_PCT, st.pendingEquilibriumBonusPct + gainPct);
+        st.log.unshift({ c: st.done + 1, b: "BLUE", t: "EQUI", ev: true, msg: `⚡ Equilibrium tích +${gainPct}% (+100%/curse → chờ Blue: +${st.pendingEquilibriumBonusPct}%/600%)` });
+      }
+
+      // Opal Offering Boon Burn
+      if (hasM(st, "OPAL_OFFERING") && st.boons.length > 0) {
+        st.boons.sort((a, b) => a.pot - b.pot);
+        const burned = st.boons.shift();
+        const pGain = opalPullsForPotency(burned.pot);
+        st.pulls += pGain;
+        st.log.unshift({ c: st.done + 1, b: "BLUE", t: "OPAL", ev: true, msg: `💎 Opal Offering đốt ${burned.name} (${burned.pot}%) → +${pGain} Pulls!` });
+      }
+      return n;
+    }
+
+    function cleanseTop(st, cnt) {
+      const ks = ["rp", "rc", "dmg", "hp", "res"];
+      let rem = cnt;
+      while (rem > 0 && totCurses(st) > 0) {
+        let bk = null, bv = 0;
+        for (const k of ks) if (st.curses[k] > bv) { bv = st.curses[k]; bk = k; }
+        if (!bk) break;
+        st.curses[bk]--; rem--;
+      }
+    }
+
+    function addTime(st, sec, bypass) {
+      if (sec <= 0 || (st.actT && st.actT.id === "CHRONOTRIGGER")) return 0;
+      const sh = st.actT && st.actT.id === "SIDE_HUSTLE", cap = sh ? 75 : 900;
+      if (bypass) st.timer = sh ? Math.min(75, st.timer + sec) : st.timer + sec;
+      else if (st.timer < cap) st.timer = Math.min(cap, st.timer + sec);
+      if (hasM(st, "BACKUP_BEAT")) { st.bbBank += sec; while (st.bbBank >= 300) { st.bbBank -= 300; st.rr++; } }
+      return sec;
+    }
+
+    function recordSkips(st, pickedId) {
+      const isRR = pickedId === "__RR__";
+      for (const o of st.offers) {
+        if (o.obs) continue;
+        if (o.b === "GRAY" && pickedId !== "GRAY") {
+          st.graySkips++; st.graySticky = true;
+          if (st.graySkips === GRAY_SKIP_CAP + 1) { st.graySticky = false; st.log.unshift({ c: st.done + 1, b: "GRAY", t: "VANISH", fail: true, msg: `⛔ GRAY biến mất vĩnh viễn (Skip > ${GRAY_SKIP_CAP})!` }); }
+        }
+        if (o.b === "CRIMSON" && pickedId !== "CRIMSON") {
+          st.crimSkips++; if (!isRR) st.crimSticky = true;
+          if (st.crimSkips === st.crimSkipCap + 1) { st.crimSticky = false; st.log.unshift({ c: st.done + 1, b: "CRIMSON", t: "VANISH", fail: true, msg: `⛔ CRIMSON biến mất vĩnh viễn (Skip > ${st.crimSkipCap})!` }); }
+        }
+      }
+    }
+
+    function genOffers(st, rrPrev) {
+      const c = st.done, pk = phaseKey(c + 1), w = Object.assign({}, PHASE_W[pk]);
+      const cal = CALIB[st.calib], isRR = Array.isArray(rrPrev), hr = headroom(st), last = st.rem === 1;
+
+      if (st.used.BLUE >= 30 || last) w.BLUE = 0;
+      if (last) { w.YELLOW = 0; w.GRAY = 0; w.DARK_GRAY = 0; w.CRIMSON = 0; w.AQUA = 0; w.RAINBOW = 0; w.ORANGE = 0; }
+      w.WHITE = (c <= 79 && st.used.WHITE < HardMaskEvaluator.maxUses(st, "WHITE") && hr > 0) ? 0.02532 : 0;
+      if (c < 1 || st.aqua >= 3) w.AQUA = 0;
+      if (c < 1) w.GREEN = 0;
+      if (c < 1 || c > 99 || hr <= 0) w.RED = 0;
+      if (c < 10) { w.VIOLET = 0; w.RAINBOW = 0; }
+      else if (!last) w.RAINBOW = (w.RAINBOW || 0.0067) + st.rbMiss * 0.004;
+
+      // GRAY: 0% activeM; 24.1/37.9/42.7% post-mission; 90.3% RR / 80.5% next sticky
+      let forceGray = false; w.GRAY = 0;
+      const grayOk = !last && c >= 4 && st.freeM1 && c <= 90 && !st.actM && st.doneM.length < HardMaskEvaluator.effectiveMissionCap(st) && st.used.GRAY < HardMaskEvaluator.maxUses(st, "GRAY") && st.graySkips <= GRAY_SKIP_CAP;
+      if (grayOk) {
+        let pG = (isRR && rrPrev.includes("GRAY")) ? 0.903 : st.graySticky ? 0.805 : (st.chSinceM === 0 ? 0.241 : st.chSinceM === 1 ? 0.379 : 0.427);
+        if (Math.random() < pG) { forceGray = true; if (st.graySticky || (isRR && rrPrev.includes("GRAY"))) st.grayStickyHits++; }
+      }
+
+      const dgOk = !last && c >= (st.dg15 ? 15 : 20) && c <= 99 && st.doneM.length >= 1 && st.used.DARK_GRAY < HardMaskEvaluator.maxUses(st, "DARK_GRAY");
+      w.DARK_GRAY = dgOk ? ((isRR && rrPrev.includes("DARK_GRAY")) ? (Math.random() < 0.005 ? 0.035 : 0) : Math.max(0.030, w.DARK_GRAY || 0.035)) : 0;
+
+      let forceCrim = false;
+      const crOk = !last && ((c >= 20 && c <= 70) || (hasAnyM(st, "KINGS_COURT") && c >= 5)) && !st.actT && HardMaskEvaluator.totalTrialsTaken(st) < HardMaskEvaluator.maxUses(st, "CRIMSON") && st.crimSkips <= st.crimSkipCap;
+      if (crOk) {
+        if (isRR && rrPrev.includes("CRIMSON")) { w.CRIMSON = 0; if (Math.random() < 0.333) forceCrim = true; }
+        else if (st.crimSticky) { w.CRIMSON = 0; if (Math.random() < 0.214) forceCrim = true; }
+        else w.CRIMSON = Math.max(0.016, w.CRIMSON || 0.016);
+      } else w.CRIMSON = 0;
+
+      for (const lk of st.noRep) w[lk] = 0;
+
+      const nCh = Math.min(6, st.choices), picked = [];
+      if (forceGray && picked.length < nCh) picked.push("GRAY");
+      if (forceCrim && picked.length < nCh && !picked.includes("CRIMSON")) picked.push("CRIMSON");
+      const avail = Object.entries(w).filter(e => e[1] > 0);
+      while (picked.length < nCh) {
+        const pool = avail.filter(e => !picked.includes(e[0]));
+        if (!pool.length) break;
+        picked.push(wPick(pool));
+      }
+      for (let i = picked.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [picked[i], picked[j]] = [picked[j], picked[i]]; }
+
+      if (picked.includes("RAINBOW")) st.rbMiss = 0;
+
+      // FIX PORPHYROPHOBIA: Flat +6 Curses when Violet is offered (bypasses Inner Peace, only blocked by Requiem)
+      if (hasM(st, "PORPHYROPHOBIA") && picked.includes("VIOLET")) {
+        addCurses(st, 6, "Porphyrophobia (Violet trong offer)", true);
+      }
+
+      const beleza = hasM(st, "BELEZA_PURA") && picked.includes("AQUA");
+      const indigo = hasM(st, "ROUTE_INDIGO");
+      const vProb = st.rainbowRem > 0 ? 1 : (hasM(st, "HIGH_SPIRITS") ? 0.4411 : 0.1239) + (hasM(st, "GOURMAND") ? 0.10 : 0);
+      const tEntries = Object.entries(cal.tasks).map(([k, v]) => [k, v.p]);
+      const sr = RunStageEvaluator.evaluate(st);
+      if (sr.stage === "LATE_SALVAGE_BAILOUT") st.bailoutHit = true;
+
+      const offers = picked.map(b => {
+        const vib = Math.random() < vProb;
+        let tier = (vib ? 1 : 0) + (b !== "AQUA" ? st.aqua : 0) + (beleza && b !== "AQUA" ? 1 : 0);
+        if (indigo && (b === "PURPLE" || b === "BLUE")) tier = Math.max(2, tier);
+        tier = Math.min(3, tier);
+        const task = wPick(tEntries), fp = failProb(st, task);
+        const dur = estimateChallengeDurationSec(st, task);
+        const obsMono = (st.monoObs[b] || 0) > 0, obsInd = indigo && (b === "PURPLE" || b === "BLUE");
+        const obs = obsMono || obsInd;
+        if (obs) st.obsSeen++;
+        const o = { b, vib, tier, obs, obsMono, obsInd, task, fail: fp, estSec: dur.totalSec, radExtraSec: dur.radExtraSec, radSlowPct: dur.radSlowPct, score: 0, tag: "", terms: [], rank: 1 };
+        const sc = scoreOfferUnified(st, o, sr);
+        o.score = sc.score; o.tag = sc.tag; o.terms = sc.terms;
+        return o;
+      });
+      offers.map((o, i) => ({ i, s: o.score })).sort((a, b) => b.s - a.s).forEach((r, idx) => { offers[r.i].rank = idx + 1; });
+      st.offers = offers;
+    }
+
+    function applyMReward(st, id) {
+      if (id === "HIGH_ROLLER") st.endRR++;
+      else if (id === "REDEMPTION") { st.endSac++; st.pulls += 10; }
+      else if (id === "REQUIEM") { st.reqRem = 900; st.reqState = "ON"; }
+    }
+    function applyTReward(st, id) {
+      if (id === "HUBRIS" || id === "WARMTH_DEVOURER") { st.endRR++; st.endSac++; }
+      else if (id === "IMPERITIA" || id === "ULTIMATE_SACRIFICE") st.endSac += 2;
+      else if (id === "ADRENALINE_JUNKIE") { st.endRR += 2; st.adjDrain = 0; }
+      else if (id === "SIDE_HUSTLE") st.endRR += 2;
+      else if (id === "TREASURY_BILL") st.pulls += Math.ceil(st.pulls * 0.60);
+      else if (id === "LIGHTS_OUT") { st.pulls += (st.curses.rp + st.curses.rc) * 3; st.curses.rp = 0; st.curses.rc = 0; }
+    }
+
+    function resolveChal(st, o, isBot) {
+      if (st.ended) return 0;
+      const cal = CALIB[st.calib];
+      recordSkips(st, o.b);
+      st.noRep = (o.b === "RED" || o.b === "GREEN") ? [o.b] : [];
+
+      // Duration with ±15% RNG jitter
+      let spent = Math.max(20, Math.round(o.estSec * (0.85 + Math.random() * 0.30)));
+      if (st.actT && st.actT.id === "GAMBLING_BEAST") spent += 55;
+      if (hasM(st, "TEMPORAL_SPUR")) spent += 35;
+      st.timer -= spent;
+      if (reqOn(st)) { st.reqRem = Math.max(0, st.reqRem - spent); if (st.reqRem === 0) st.reqState = "EXPIRED"; }
+      if (st.actT && st.actT.id === "TREASURY_BILL") st.pulls = Math.max(0, st.pulls - Math.floor(spent / 40));
+      if (st.actT && st.actT.id === "ADRENALINE_JUNKIE" && o.obs) st.adjDrain = Math.min(0.6, st.adjDrain + 0.2);
+
+      const tOut = st.timer <= 0, cFail = !tOut && Math.random() < o.fail;
+      if (tOut || cFail) {
+        st.fails++; st.rem = Math.max(0, st.rem - 1); st.aqua = 0;
+        if (st.actT && st.actT.id === "HUBRIS") { st.actT = null; st.log.unshift({ c: st.done + 1, b: o.b, t: "HUBRIS", fail: true, msg: "💔 HỎNG Trial Hubris!" }); }
+        if (tOut) { st.timer = 0; st.ended = true; st.endReason = "Hết thời gian (00:00)"; }
+        else if (st.rem <= 0) { st.ended = true; st.endReason = `Gãy run do Combat Fail tại C${st.done + 1}`; }
+        st.log.unshift({ c: st.done + 1, b: o.b, t: o.task, fail: true, msg: tOut ? `TIMEOUT (-${spent}s)` : `FAIL Combat (P=${(o.fail * 100).toFixed(1)}%, -${spent}s)` });
+      } else {
+        const wasLast = st.rem <= 1, sBefore = combatStats(st), pBefore = st.pulls, camp = CAMPS[st.campId];
+        st.done++; st.rem = Math.max(0, st.rem - 1);
+        if (st.done > 10) st.rbMiss++;
+
+        for (const k of Object.keys(st.monoObs)) { st.monoObs[k]--; if (st.monoObs[k] <= 0) delete st.monoObs[k]; }
+        if (st.actT && st.actT.id === "MONOCHROMOKOPIA") st.monoObs[o.b] = 7;
+
+        if (st.freeM1 && !st.actM && o.b !== "GRAY") st.chSinceM++;
+        if (o.b === "GRAY") { st.graySticky = false; st.chSinceM = 0; }
+        if (o.b === "CRIMSON") st.crimSticky = false;
+
+        if (st.actT && st.actT.id === "WARMTH_DEVOURER") { st.warmthCnt++; if (st.warmthCnt % 2 === 0 && st.rem > 0) st.rem--; }
+        if (st.orangeStacks.length) { st.orangeStacks = st.orangeStacks.map(d => d - 1).filter(d => d > 0); st.choices = Math.min(6, 3 + st.orangeStacks.length); }
+        if (st.rainbowRem > 0) st.rainbowRem--;
+
+        const tSp = cal.tasks[o.task];
+        const mobsK = randInt(tSp.mobs[0], tSp.mobs[1]);
+        let radK = 0; for (let i = 0; i < mobsK; i++) if (Math.random() < Math.max(0.03, sBefore.radCh)) radK++;
+        const regC = randInt(tSp.ch[0], tSp.ch[1]) + (hasM(st, "HOARDER") && o.task === "Loot Chests" ? 2 : 0);
+        let flyC = hasM(st, "MATERIALISM") ? 2 : 0;
+
+        let tGain = 0;
+        if (st.redRem > 0) st.redRem--; else tGain += addTime(st, camp.sec, false);
+        if (hasM(st, "BALANCING_ACT")) cleanseTop(st, 2);
+        if (hasM(st, "TEMPORAL_SPUR")) st.pulls += 2;
+        if (hasM(st, "OPTIMISM") && st.done % 4 === 0) st.rr++;
+        if (hasM(st, "GOURMAND") && st.done % 5 === 0) st.rr++;
+        if (hasM(st, "SACRIFICIAL_RITUAL") && headroom(st) > 0) { st.rem += Math.min(3, headroom(st)); st.pulls = Math.max(0, st.pulls - 1); }
+        if (hasM(st, "THRILL_SEEKER")) {
+          if (o.b === "GREEN") st.thrillStreak = 0;
+          else { st.thrillStreak++; st.pulls += 1 + Math.min(3, Math.floor(st.thrillStreak / 6)); }
+        }
+        if (hasM(st, "KNIFE_EDGE") && st.rem <= 7) st.pulls += Math.max(0, 7 - st.rem);
+        if (hasM(st, "COMPLETE_CHAOS")) { const r = Math.random(); if (r < 0.35) st.pulls += 2; else if (r < 0.65) st.rr++; else st.aqua = Math.min(3, st.aqua + 1); }
+
+        st.pulls += Math.random() < 0.2456 ? 2 : 1;
+        const v = BEACONS[o.b].vals[o.tier];
+        if (o.b !== "AQUA") st.aqua = 0;
+        let cGain = 0, bPot = 0, modal = null;
+
+        if (o.b === "WHITE") { st.used.WHITE++; st.rem += Math.min(v, headroom(st)); }
+        else if (o.b === "RAINBOW") { st.rainbowRem += v; if (hasT(st, "DYING_LIGHT")) st.endSac++; }
+        else if (o.b === "CRIMSON") { st.used.CRIMSON++; modal = { type: "TRIAL", cnt: v }; }
+        else if (o.b === "GRAY") { st.used.GRAY++; modal = { type: "MISSION", cnt: v }; }
+        else if (o.b === "DARK_GRAY") { st.used.DARK_GRAY++; modal = { type: "DEL_M", cnt: v }; }
+        else if (o.b === "ORANGE") { if (st.orangeStacks.length < 3) st.orangeStacks.push(v); else st.orangeStacks[0] = Math.max(st.orangeStacks[0], v); st.choices = Math.min(6, 3 + st.orangeStacks.length); }
+        else if (o.b === "AQUA") st.aqua = Math.min(3, st.aqua + (o.vib ? 2 : 1));
+        else if (o.b === "RED") { const a = Math.min(v, headroom(st)); st.rem += a; st.redRem += a; }
+        else if (o.b === "VIOLET") { st.pulls += hasM(st, "TRAINING_ARC") ? 15 : 10; if (hasM(st, "EXORCIST")) cleanseTop(st, v); else cGain += addCurses(st, v, null, false); }
+        else if (o.b === "PURPLE") {
+          st.pulls += hasM(st, "PORPHYROPHOBIA") ? v * 2 : v;
+          if (!wasLast) cGain += addCurses(st, v, null, false);
+        } else if (o.b === "PINK") st.rr += v;
+        else if (o.b === "BLUE") {
+          st.used.BLUE++;
+          // FIX EQUILIBRIUM: add pendingEquilibriumBonusPct to Blue base tier potency, cap at 1000%, reset to 0
+          const pot = Math.min(1000, v + st.pendingEquilibriumBonusPct);
+          st.pendingEquilibriumBonusPct = 0;
+          if (hasM(st, "BRASS_TACKS")) cleanseTop(st, 1);
+          bPot = pot; modal = { type: "BOON", pot };
+        } else if (o.b === "GREEN") {
+          if (hasT(st, "CHRONOTRIGGER")) { const d = Math.min(Math.max(0, st.timer - 30), v); st.timer -= d; st.pulls += Math.ceil(st.pulls * 0.015 * (d / 120)); }
+          else tGain += addTime(st, v, true);
+        } else if (o.b === "YELLOW") flyC += v;
+
+        if (hasM(st, "RADIANT_HUNTER") && radK > 0) { st.pulls += 2; cleanseTop(st, 1); }
+        if (hasM(st, "CHRONOKINESIS")) { st.chBank += regC; while (st.chBank >= 3) { st.chBank -= 3; st.pulls++; } }
+        if (hasM(st, "CLEANSING_GREED") && flyC > 0) cleanseTop(st, flyC * 2);
+        if (hasM(st, "INTEREST_SCHEME") && flyC > 0) st.pulls += flyC * 2;
+        if (hasM(st, "JESTERS_TRICK") && flyC > 0) { if (Math.random() < 0.35) st.rr++; else st.pulls += flyC; }
+        if (st.actT && st.actT.id === "SIDE_HUSTLE") st.timer = Math.min(75, st.timer);
+
+        st.mobs += mobsK; st.rads += radK; st.regCh += regC; st.flyCh += flyC; st.items += (regC + flyC) * 5;
+        const pGain = Math.max(0, st.pulls - pBefore);
+
+        if (st.actM) {
+          const m = st.actM;
+          let inc = m.type === "COMPLETE_CHALS" ? 1 : m.type === "BLUE_BEACONS" && o.b === "BLUE" ? 1 : m.type === "PURPLE_OR_BLUE" && (o.b === "BLUE" || o.b === "PURPLE") ? 1 : m.type === "GAIN_PULLS" ? pGain : m.type === "GAIN_CURSES" ? cGain : m.type === "GAIN_TIME" ? tGain : m.type === "OPEN_CHESTS" ? regC : 0;
+          m.progress = Math.min(m.target, m.progress + inc);
+          if (m.progress >= m.target) {
+            st.doneM.push(m.id); applyMReward(st, m.id);
+            st.log.unshift({ c: st.done, b: "GRAY", t: "MISSION", ev: true, msg: `✅ Kích hoạt Mission: ${MISSIONS[m.id].name}!` });
+            st.actM = null; st.chSinceM = 0; st.graySticky = false;
+          }
+        }
+        if (st.actT) {
+          const t = st.actT;
+          if (t.id === "GAMBLING_BEAST") { st.endRR++; t.progress++; }
+          else {
+            let inc = t.obj === "SURVIVE" ? 1 : t.obj === "PULLS" ? pGain : t.obj === "BOON_POT" ? bPot : t.obj === "CHESTS" ? regC + flyC : t.obj === "RADIANT" ? radK : t.obj === "CURSES" ? cGain : 0;
+            if (t.id === "SPREZZATURA") { st.sprezStall++; if (st.sprezStall % 5 === 0) st.endRR++; }
+            t.progress = Math.min(t.target, t.progress + inc);
+            if (t.progress >= t.target) {
+              st.doneT.push(t.id); applyTReward(st, t.id);
+              st.log.unshift({ c: st.done, b: "CRIMSON", t: "TRIAL", ev: true, msg: `🔥 Hoàn thành Trial: ${TRIALS[t.id].name}!` });
+              st.actT = null;
+            }
+          }
+        }
+
+        if (st.done === 4 && !st.freeM1) {
+          st.freeM1 = true;
+          if (!modal) modal = { type: "MISSION", cnt: 3, freeC4: true }; else st.qFreeC4 = true;
+        }
+        const dec = o.obs ? `🔍 Giải mã → ${BEACONS[o.b].name} T${o.tier + 1} · ` : "";
+        st.log.unshift({ c: st.done, b: o.b, t: o.task, fail: false, msg: `${dec}PASS (-${spent}s) · +${pGain}P · ⚔${mobsK} (✨${radK}) · 📦${regC}+${flyC}F` });
+
+        if (st.rem <= 0) {
+          st.ended = true;
+          st.endReason = st.done >= 99 ? `Chạm trần ${st.done} Challenges!` : `Hoàn thành ${st.done} Challenges!`;
+        } else if (modal) {
+          if (isBot) {
+            autoModal(st, modal);
+            if (st.qFreeC4) { st.qFreeC4 = false; autoModal(st, { type: "MISSION", cnt: 3, freeC4: true }); }
+          } else st.modal = modal;
+        }
+      }
+      if (!st.ended && !st.modal) genOffers(st);
+      return spent;
+    }
+
+    function rollBoons(st, pot) {
+      const names = [...BOON_NAMES].sort(() => Math.random() - 0.5).slice(0, 3);
+      const ge = BOON_GROUPS.map(g => [g, g.w]), cal = CALIB[st.calib];
+      return names.map(name => {
+        const g = wPick(ge), rawHpr = st.negHpr && Math.random() < 0.15, sp = boonStackPct(st, name);
+        return { name, g, pot, sp, rawHpr, val: g.pwr * (pot / cal.medPot) * (sp / 100) - (rawHpr ? 5 : 0) };
+      }).sort((a, b) => b.val - a.val);
+    }
+
+    function autoModal(st, m) {
+      if (m.type === "BOON") st.boons.push(rollBoons(st, m.pot)[0]);
+      else if (m.type === "MISSION") {
+        const pool = Object.entries(MISSIONS).filter(([id]) => !hasAnyM(st, id)).map(([id, v]) => [id, v.w]);
+        if (pool.length) {
+          const opts = [];
+          for (let i = 0; i < Math.min(m.cnt, pool.length); i++) {
+            const rem = pool.filter(([id]) => !opts.includes(id)); if (!rem.length) break;
+            opts.push(wPick(rem));
+          }
+          opts.sort((a, b) => MISSIONS[b].tier - MISSIONS[a].tier);
+          st.actM = { id: opts[0], ...rollMissionObj() }; st.graySticky = false; st.chSinceM = 0;
+        }
+      } else if (m.type === "TRIAL") {
+        const pool = Object.entries(TRIALS).filter(([id]) => !hasT(st, id)).map(([id, v]) => [id, v.w]);
+        if (pool.length) {
+          const opts = [];
+          for (let i = 0; i < Math.min(m.cnt, pool.length); i++) {
+            const rem = pool.filter(([id]) => !opts.includes(id)); if (!rem.length) break;
+            opts.push(wPick(rem));
+          }
+          opts.sort((a, b) => TRIALS[b].tier - TRIALS[a].tier);
+          const id = opts[0], t = TRIALS[id];
+          st.actT = { id, obj: t.obj, target: t.target, progress: 0, lbl: t.lbl }; st.crimSticky = false;
+          if (id === "SIDE_HUSTLE") st.timer = Math.min(75, st.timer);
+        }
+      } else if (m.type === "DEL_M" && st.doneM.length) {
+        let idx = st.doneM.findIndex(id => HardMaskEvaluator.isSafeDarkGrayDeleteTarget(id));
+        if (idx < 0) idx = st.doneM.findIndex(id => !HardMaskEvaluator.isProtectedDeleteTarget(st, id));
+        if (idx < 0) idx = 0;
+        const rm = st.doneM.splice(idx, 1)[0];
+        if (rm === "REQUIEM" && reqOn(st)) { st.reqRem = 0; st.reqState = "LOST"; }
+      }
+    }
+
+    // =========================================================================
+    // 6. UI CONTROLLER
+    // =========================================================================
+    let G = null;
+    function safe(fn) {
+      try { fn(); }
+      catch (e) { const b = document.getElementById("errBanner"); b.textContent = "⚠️ Runtime Error: " + (e.message || e); b.classList.remove("hidden"); }
+    }
+
+    function fillBuildSelect() {
+      const cal = CALIB[activeCalib], cur = document.getElementById("selBuild").value || "STANDARD";
+      document.getElementById("selBuild").innerHTML = Object.entries(cal.builds).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join("");
+      document.getElementById("selBuild").value = cal.builds[cur] ? cur : "STANDARD";
+    }
+
+    function updateHeaderBadges() {
+      document.getElementById("cBtn-ELITE_1000").className = "pill-btn " + (activeCalib === "ELITE_1000" ? "act-gold" : "");
+      document.getElementById("cBtn-ALL_239").className = "pill-btn " + (activeCalib === "ALL_239" ? "act-crimson" : "");
+      document.getElementById("eBtn-V268").className = "pill-btn " + (activeEngine === "V268" ? "act-green" : "");
+      document.getElementById("eBtn-LEGACY").className = "pill-btn " + (activeEngine === "LEGACY" ? "act-violet" : "");
+      const cb = document.getElementById("hdrCalibBadge");
+      cb.textContent = CALIB[activeCalib].short; cb.className = "badge " + (activeCalib === "ELITE_1000" ? "b-gold" : "b-crimson");
+      const eb = document.getElementById("hdrEngBadge");
+      eb.textContent = activeEngine === "V268" ? "🧠 v2.6.8 Stage-Risk" : "📐 v2.6.6 Legacy";
+      eb.className = "badge " + (activeEngine === "V268" ? "b-green" : "b-violet");
+      document.getElementById("mcModeBadge").textContent = `${eb.textContent} · ${cb.textContent}`;
+    }
+
+    function reScoreCurrent() {
+      if (!G || G.ended) return;
+      G.calib = activeCalib; G.engine = activeEngine;
+      const sr = RunStageEvaluator.evaluate(G);
+      for (const o of G.offers) {
+        o.fail = failProb(G, o.task);
+        const dur = estimateChallengeDurationSec(G, o.task);
+        o.estSec = dur.totalSec; o.radExtraSec = dur.radExtraSec; o.radSlowPct = dur.radSlowPct;
+        const sc = scoreOfferUnified(G, o, sr);
+        o.score = sc.score; o.tag = sc.tag; o.terms = sc.terms;
+      }
+      G.offers.map((o, i) => ({ i, s: o.score })).sort((a, b) => b.s - a.s).forEach((r, idx) => { G.offers[r.i].rank = idx + 1; });
+      renderPlay();
+    }
+
+    function setCalibMode(m) { safe(() => { activeCalib = m; updateHeaderBadges(); fillBuildSelect(); reScoreCurrent(); }); }
+    function setEngineMode(e) { safe(() => { activeEngine = e; updateHeaderBadges(); reScoreCurrent(); }); }
+
+    function startNewRun() {
+      safe(() => {
+        G = newState({
+          calib: activeCalib, engine: activeEngine,
+          campId: document.getElementById("selCamp").value,
+          goal: document.getElementById("selGoal").value,
+          preset: document.getElementById("selPreset").value,
+          build: document.getElementById("selBuild").value,
+          negHpr: document.getElementById("chkNegHpr").checked,
+          dg15: document.getElementById("chkDg15").checked,
+          debugObs: document.getElementById("chkDebugObs").checked
+        });
+        genOffers(G); closeModal(); renderPlay();
+      });
+    }
+
+    function onCfgChange() {
+      safe(() => {
+        if (!G || G.ended) return;
+        G.goal = document.getElementById("selGoal").value;
+        G.preset = document.getElementById("selPreset").value;
+        G.build = document.getElementById("selBuild").value;
+        G.negHpr = document.getElementById("chkNegHpr").checked;
+        G.dg15 = document.getElementById("chkDg15").checked;
+        G.debugObs = document.getElementById("chkDebugObs").checked;
+        reScoreCurrent();
+      });
+    }
+
+    function pickOffer(i) {
+      safe(() => {
+        if (!G || G.ended || G.modal) return;
+        resolveChal(G, G.offers[i], false);
+        renderPlay();
+        if (G.ended) openChestModal(false);
+        else if (G.modal) openPendingModal();
+      });
+    }
+
+    function rerollOffers() {
+      safe(() => {
+        if (!G || G.ended || G.rr <= 0) return;
+        const prev = G.offers.map(o => o.b);
+        recordSkips(G, "__RR__");
+        G.noRep = G.offers.filter(o => o.b === "RED" || o.b === "GREEN").map(o => o.b);
+        G.rr--; genOffers(G, prev); renderPlay();
+      });
+    }
+
+    function autoOneStep() {
+      safe(() => {
+        if (!G || G.ended) return;
+        if (G.modal) { autoModal(G, G.modal); finishModal(); return; }
+        const sr = RunStageEvaluator.evaluate(G), adv = RerollAdvisor.evaluate(G, sr);
+        if (adv.verdict === "REROLL NOW" && G.rr > 0) { rerollOffers(); return; }
+        const idx = G.offers.findIndex(o => o.rank === 1);
+        pickOffer(idx >= 0 ? idx : 0);
+      });
+    }
+
+    function autoFinishRun() {
+      safe(() => {
+        if (!G || G.ended) return;
+        let g = 0;
+        while (!G.ended && g < 130) {
+          g++;
+          if (G.modal) { autoModal(G, G.modal); G.modal = null; if (G.qFreeC4) { G.qFreeC4 = false; autoModal(G, { type: "MISSION", cnt: 3 }); } if (!G.ended) genOffers(G); continue; }
+          const sr = RunStageEvaluator.evaluate(G), adv = RerollAdvisor.evaluate(G, sr);
+          if (adv.verdict === "REROLL NOW" && G.rr > 0) {
+            const prev = G.offers.map(o => o.b); recordSkips(G, "__RR__");
+            G.noRep = G.offers.filter(o => o.b === "RED" || o.b === "GREEN").map(o => o.b);
+            G.rr--; genOffers(G, prev); continue;
+          }
+          resolveChal(G, G.offers.find(o => o.rank === 1) || G.offers[0], true);
+        }
+        closeModal(); renderPlay();
+        if (G.ended) openChestModal(false);
+      });
+    }
+
+    function effectText(st, o) {
+      if (o.obs && !st.debugObs) return "Obscured Beacon — Ẩn màu, Tier & hiệu ứng!";
+      const v = BEACONS[o.b].vals[o.tier];
+      switch (o.b) {
+        case "WHITE": return `+${v} Challenges (max Headroom)`;
+        case "RAINBOW": return `100% Vibrant trong ${v} ch${hasT(st, "DYING_LIGHT") ? " (+1 Sac)" : ""}`;
+        case "CRIMSON": return `Mở Trial (chọn 1/${v})`;
+        case "GRAY": return `Mở Mission (chọn 1/${v})`;
+        case "DARK_GRAY": return `Xóa 1 Mission (chọn 1/${v})`;
+        case "ORANGE": return `+1 Choice trong ${v} ch (max 6)`;
+        case "AQUA": return `+${o.vib ? 2 : 1} Aqua Stack (+Tier lượt sau)`;
+        case "RED": return `+${v} Challenges (0s Camp Timer)`;
+        case "VIOLET": return hasM(st, "EXORCIST") ? `+${hasM(st, "TRAINING_ARC") ? 15 : 10} Pulls & Cleanse ${v}C` : `+${hasM(st, "TRAINING_ARC") ? 15 : 10} Pulls & +${v}C`;
+        case "PURPLE": {
+          const p = hasM(st, "PORPHYROPHOBIA") ? v * 2 : v;
+          const burn = RunStageEvaluator.estimateOpalBurnForBeacon("PURPLE", o.tier, st);
+          return `+${p} Pulls${st.rem <= 1 ? " (0C)" : ` & +${v}C`}${burn.safe ? ` · 💎Opal +${burn.pullsGain}P` : ""}`;
+        }
+        case "PINK": return `+${v} Beacon Rerolls`;
+        case "BLUE": return `Chọn Boon (${Math.min(1000, v + st.pendingEquilibriumBonusPct)}%)`;
+        case "GREEN": return hasT(st, "CHRONOTRIGGER") ? `Rút ${v}s Timer → +${Math.ceil(st.pulls * 0.015 * (v / 120))}P` : `+${fmtTime(v)} Timer (vượt cap)`;
+        case "YELLOW": return `${v} Flying Chests`;
+      }
+      return "";
+    }
+
+    function renderPlay() {
+      const st = G, camp = CAMPS[st.campId], cal = CALIB[st.calib], s = combatStats(st);
+      const sr = RunStageEvaluator.evaluate(st), rvd = RushVsDelayAnalyzer.analyze(st, sr);
+      const totRR = hasT(st, "ALL_IN") ? st.endRR + st.endSac * 3 : st.endRR;
+      const effP = Math.round(st.pulls * (1 + totRR));
+      const fCur = avgFail(st, st.calib), fOth = avgFail(st, st.calib === "ELITE_1000" ? "ALL_239" : "ELITE_1000");
+      const survNext = NextOfferProbabilityModel.survivalProbabilityNextChallenge(st, sr.survivalRisk);
+
+      const db = document.getElementById("deltaModeBadge");
+      db.className = "badge " + (st.calib === "ELITE_1000" ? "b-gold" : "b-crimson");
+      db.textContent = `Fail TB: ${(fCur * 100).toFixed(2)}% (${((fCur - fOth) * 100 >= 0 ? "+" : "")}${((fCur - fOth) * 100).toFixed(2)}% vs ${st.calib === "ELITE_1000" ? "All 239" : "Elite 49"})`;
+
+      // Top HUD
+      document.getElementById("hChal").textContent = `${st.done} / ${st.done + st.rem}`;
+      document.getElementById("hHead").textContent = `Cap 100 · Headroom ${headroom(st)}`;
+      const hT = document.getElementById("hTime");
+      hT.textContent = fmtTime(st.timer);
+      hT.className = "hud-val " + (st.timer < 120 ? "c-crimson" : st.timer < 360 ? "c-gold" : "c-green");
+      document.getElementById("hTimeSub").textContent = `Cap ${st.actT && st.actT.id === "SIDE_HUSTLE" ? "01:15!" : "15:00"} · +${camp.sec}s/ch`;
+      document.getElementById("hChoice").textContent = `${st.choices}/6 · ${st.rr} RR`;
+      document.getElementById("hPulls").textContent = `${st.pulls} / ${effP}`;
+      document.getElementById("hRrSac").textContent = `End RR: ${totRR} · Sac: ${st.endSac}`;
+      document.getElementById("hCurse").textContent = `${s.cTot}C / RT ${s.radThreat.toFixed(1)}`;
+      document.getElementById("hEhp").textContent = `Mob EHP: ${s.ehp.toFixed(2)}x`;
+      const ult = st.actT && st.actT.id === "ULTIMATE_SACRIFICE";
+      document.getElementById("hBoon").textContent = ult ? "TẮT BOON" : `${st.boons.length}B (${totPotency(st)}%)`;
+      document.getElementById("hBoonScore").textContent = `Score: ${s.bScore.toFixed(2)}`;
+      document.getElementById("hPace").textContent = `~${sr.estimatedSecPerChal}s/ch`;
+      document.getElementById("hSurv").textContent = `Surv Next: ${(survNext * 100).toFixed(1)}%`;
+
+      // Remain Pills
+      const oRem = st.orangeStacks.length ? Math.max(...st.orangeStacks) : 0;
+      const reqTxt = st.reqState === "ON" ? fmtTime(st.reqRem) : (st.reqState === "LOST" ? "MẤT" : "OFF");
+      const mObs = Object.entries(st.monoObs);
+      document.getElementById("remainBar").innerHTML = `
+        <span class="badge ${st.redRem > 0 ? "b-crimson" : "b-dim"}">Red Rem: ${st.redRem}</span>
+        <span class="badge ${oRem > 0 ? "b-gold" : "b-dim"}">Orange Rem: ${oRem}${st.orangeStacks.length ? ` [${st.orangeStacks.join(",")}]` : ""}</span>
+        <span class="badge ${st.rainbowRem > 0 ? "b-green" : "b-dim"}">Rainbow Rem: ${st.rainbowRem}</span>
+        <span class="badge ${st.reqState === "ON" ? "b-gold" : "b-dim"}">Requiem: ${reqTxt}</span>
+        <span class="badge ${st.aqua > 0 ? "b-green" : "b-dim"}">Aqua: ${st.aqua}/3</span>
+        <span class="badge ${st.graySkips > GRAY_SKIP_CAP ? "b-crimson strike" : st.graySticky ? "b-gold" : ""}">Gray Skip: ${st.graySkips}/14${st.graySticky ? " (STICKY)" : ""}</span>
+        <span class="badge ${st.crimSkips > st.crimSkipCap ? "b-crimson strike" : ""}">Crimson Skip: ${st.crimSkips}/${st.crimSkipCap}</span>
+        <span class="badge ${mObs.length ? "b-violet" : "b-dim"}">Mono Ẩn Màu: ${mObs.length ? mObs.map(([k, v]) => `${k}:${v}ch`).join(" ") : "Không"}</span>
+      `;
+
+      // Stage-Risk Tactical HUD
+      const rCol = sr.riskIndex >= 65 ? "#e11d48" : sr.riskIndex >= 35 ? "#f59e0b" : "#10b981";
+      const rvdCls = rvd.verdict === "RUSH" ? "b-crimson" : rvd.verdict === "DELAY" ? "b-gold" : "b-dim";
+      document.getElementById("stageRiskHud").innerHTML = st.engine === "LEGACY"
+        ? `<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <div><strong class="c-violet">📐 v2.6.6 Legacy 8-Axis Mode</strong> — Đang tắt <code>StageRiskWeightOverlay</code> &amp; <code>BeaconCycleController</code> để so sánh A/B.</div>
+            <button class="btn btn-green" style="min-height:30px; padding:3px 10px; font-size:11px;" onclick="setEngineMode('V268')">Bật lại v2.6.8 Stage-Risk</button>
+           </div>`
+        : `<div class="panel-head" style="margin-bottom:7px;">
+            <span>🧠 v2.6.8 Stage-Risk Tactical HUD <span class="badge b-crimson">${sr.stage}</span> <span class="badge b-violet">${sr.primaryCombo} (${sr.comboPower}/100)</span></span>
+            <span class="badge ${rvdCls}">Rush/Delay: ${rvd.verdict}</span>
+          </div>
+          <div class="sr-grid">
+            <div class="sr-box">
+              <div style="display:flex; justify-content:space-between; font-size:11.5px;"><strong>Risk Index (4-Axis)</strong><strong class="mono" style="color:${rCol}">${sr.riskIndex} / 100</strong></div>
+              <div class="risk-bar-wrap"><div class="risk-fill" style="width:${sr.riskIndex}%; background:${rCol};"></div></div>
+              <div class="risk-4">
+                <div class="risk-cell">Surv<br><strong>${sr.survivalRisk}</strong></div>
+                <div class="risk-cell">Time<br><strong>${sr.timerRunwayRisk}</strong></div>
+                <div class="risk-cell">Pool<br><strong>${sr.poolWindowRisk}</strong></div>
+                <div class="risk-cell">Boon<br><strong>${sr.boonDestructionRisk}</strong></div>
+              </div>
+            </div>
+            <div class="sr-box">
+              <div class="hud-lbl">Posture &amp; Rush vs Delay</div>
+              <div class="chips" style="margin-bottom:4px;">
+                <span class="badge b-gold">Opal: ${sr.opalPhase}</span>
+                <span class="badge">Mission: ${sr.missionPosture}</span>
+                <span class="badge b-crimson">Trial: ${sr.trialPosture}</span>
+              </div>
+              <div class="c-muted" style="font-size:11px;">${rvd.note}</div>
+            </div>
+            <div class="sr-box">
+              <div class="hud-lbl">Risk Signals</div>
+              <div class="chips">${sr.riskSignals.length ? sr.riskSignals.map(x => `<span class="badge b-crimson">${x}</span>`).join("") : `<span class="badge b-green">Ổn định · Không có cảnh báo</span>`}</div>
+            </div>
+          </div>`;
+
+      // Mission & Trial Cards
+      const cm = document.getElementById("cardMission");
+      if (st.actM) {
+        const pct = Math.round((st.actM.progress / st.actM.target) * 100);
+        cm.className = "obj-card active-m";
+        cm.innerHTML = `<div style="display:flex; justify-content:space-between;"><strong class="c-gold">Active Mission: ${MISSIONS[st.actM.id].name}</strong><span class="badge b-gold">${st.actM.progress}/${st.actM.target}</span></div>
+          <div style="font-size:12px; margin-top:3px;">${st.actM.label}</div><div class="prog-track"><div class="prog-fill prog-fill-gold" style="width:${pct}%"></div></div>`;
+      } else {
+        cm.className = "obj-card";
+        cm.innerHTML = `<div class="hud-lbl">Active Mission (Trống)</div><div class="c-muted" style="font-size:11.5px; margin-top:3px;">${!st.freeM1 ? "Hoàn thành C4 để nhận Free Mission #1." : "Chọn Gray Beacon để nhận Mission mới (7 objective chuẩn)."}</div>`;
+      }
+      const ct = document.getElementById("cardTrial");
+      if (st.actT) {
+        const pct = st.actT.id === "GAMBLING_BEAST" ? 100 : Math.round((st.actT.progress / st.actT.target) * 100);
+        ct.className = "obj-card active-t";
+        ct.innerHTML = `<div style="display:flex; justify-content:space-between;"><strong class="c-crimson">Active Trial: ${TRIALS[st.actT.id].name}</strong><span class="badge b-crimson">${st.actT.progress}/${st.actT.target}</span></div>
+          <div style="font-size:12px; margin-top:3px;">${st.actT.lbl}</div><div class="prog-track"><div class="prog-fill prog-fill-crimson" style="width:${pct}%"></div></div>`;
+      } else {
+        ct.className = "obj-card";
+        ct.innerHTML = `<div class="hud-lbl">Active Trial (Trống)</div><div class="c-muted" style="font-size:11.5px; margin-top:3px;">Mở từ C20–C70 hoặc sớm khi có King's Court.</div>`;
+      }
+
+      // Advisor Banner & No-Repeat
+      document.getElementById("turnBadge").textContent = `Challenge #${st.done + 1}`;
+      document.getElementById("rrSpan").textContent = st.rr;
+      document.getElementById("btnReroll").disabled = st.ended || st.rr <= 0;
+      const adv = RerollAdvisor.evaluate(st, sr);
+      const vEl = document.getElementById("advVerdict");
+      vEl.className = "verdict " + adv.cls; vEl.textContent = adv.verdict;
+      document.getElementById("advReason").textContent = adv.reason;
+
+      const nrw = document.getElementById("noRepWarn");
+      if (st.noRep.length) { nrw.textContent = `🔒 No-Repeat Lock: ${st.noRep.join(", ")} bị khóa không thể xuất hiện lại ngay lượt này.`; nrw.classList.remove("hidden"); }
+      else nrw.classList.add("hidden");
+
+      // Offer Cards
+      const og = document.getElementById("offerGrid");
+      if (st.ended) {
+        og.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:16px; background:#0e1015; border-radius:10px; border:1px solid var(--border);">
+          <div style="font-weight:800; font-size:14.5px; margin-bottom:6px;">${st.endReason}</div>
+          <div class="c-muted" style="margin-bottom:10px;">Đạt <strong class="mono c-gold">${st.pulls}</strong> Pulls (<strong class="mono c-green">${effP}</strong> Effective Pulls)</div>
+          <button class="btn btn-crimson" onclick="openChestModal(false)">🎁 Mở Rương Cuối Run</button>
+        </div>`;
+      } else {
+        og.innerHTML = st.offers.map((o, i) => {
+          const hide = o.obs && !st.debugObs;
+          const fCurP = (o.fail * 100).toFixed(1);
+          const fOthP = (failProb(st, o.task, st.calib === "ELITE_1000" ? "ALL_239" : "ELITE_1000") * 100).toFixed(1);
+          const fCls = o.fail < 0.025 ? "b-green" : o.fail < 0.07 ? "b-gold" : "b-crimson";
+          const timeStr = o.radSlowPct > 0 ? `~${o.estSec}s (+${o.radSlowPct}% Rad%)` : `~${o.estSec}s`;
+          const bdHtml = `<details class="bd-box"><summary>🔍 Chi tiết điểm (ScoreBreakdown: ${o.score}đ)</summary><div class="bd-list">${o.terms.map(t => `<div class="bd-row"><span>${t.label}</span><strong class="${t.val >= 0 ? "c-green" : "c-crimson"}">${t.val >= 0 ? "+" : ""}${t.val}</strong></div>`).join("")}</div></details>`;
+          if (hide) {
+            return `<div class="offer-card obscured">
+              <button class="offer-pick-btn" onclick="pickOffer(${i})">
+                <div class="offer-top"><div style="font-weight:800;">❓ OBSCURED BEACON <span class="badge b-dim">${o.obsMono ? "MONO 7ch" : "INDIGO"}</span></div><span class="badge b-dim">#${o.rank}</span></div>
+                <div style="font-size:12px;" class="c-muted">Ẩn màu, Tier &amp; hiệu ứng — Chọn để giải mã!</div>
+                <div class="offer-foot"><span>${o.task} · ${timeStr}</span><span class="badge ${fCls}">Fail ${fCurP}% (vs ${fOthP}%)</span></div>
+              </button>${bdHtml}
+            </div>`;
+          }
+          const bm = BEACONS[o.b];
+          return `<div class="offer-card ${o.rank === 1 ? "best" : ""} ${o.vib ? "vibrant" : ""}">
+            <button class="offer-pick-btn" onclick="pickOffer(${i})">
+              <div class="offer-top">
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-weight:800;">
+                  <span class="swatch" style="background:${bm.col}"></span>${bm.name}
+                  ${o.obs ? `<span class="badge b-gold">👁️ DEBUG</span>` : ""}
+                  ${o.vib ? `<span class="badge b-gold">VIBRANT</span>` : ""}
+                  <span class="badge">T${o.tier + 1}</span>
+                </div>
+                <span class="badge ${o.rank === 1 ? "b-green" : ""}">#${o.rank} (${o.score})</span>
+              </div>
+              <div style="font-size:12px; font-weight:600;">${effectText(st, o)}</div>
+              <div class="offer-foot"><span>${o.task} · <strong class="c-gold">${timeStr}</strong> · ${o.tag}</span><span class="badge ${fCls}">Fail ${fCurP}% (vs ${fOthP}%)</span></div>
+            </button>${bdHtml}
+          </div>`;
+        }).join("");
+      }
+
+      // Right Sidebar
+      document.getElementById("campBadge").textContent = `${camp.name} · ${camp.tier}`;
+      document.getElementById("sEhp").textContent = s.ehp.toFixed(2) + "x";
+      document.getElementById("sDmg").textContent = s.dmg.toFixed(2) + "x";
+      document.getElementById("sDr").textContent = `${Math.round(s.dr * 100)}% / ${Math.round(s.radCh * 100)}%`;
+      document.getElementById("sCurseTot").textContent = s.cTot;
+      const rtCls = s.radThreat >= 12 ? "b-crimson" : s.radThreat >= 5 ? "b-gold" : "b-green";
+      const rb = document.getElementById("sRadBadge");
+      rb.className = "badge " + rtCls;
+      rb.textContent = `Rad Threat: ${s.radThreat.toFixed(1)} (RP ${s.rp})`;
+      document.getElementById("cHp").textContent = st.curses.hp;
+      document.getElementById("cDm").textContent = st.curses.dmg;
+      document.getElementById("cRs").textContent = st.curses.res;
+      document.getElementById("cRp").textContent = st.curses.rp;
+      document.getElementById("cRc").textContent = st.curses.rc;
+      document.getElementById("sPaceDetail").textContent = `~${sr.estimatedSecPerChal}s (+${sr.radExtraSec}s Rad%)`;
+      document.getElementById("taskFailChips").innerHTML = Object.keys(cal.tasks).map(t => `<span class="badge">${t.split(" ")[0]}: ${(failProb(st, t) * 100).toFixed(1)}%</span>`).join("");
+
+      document.getElementById("sBoon").textContent = ult ? "0.00 (TẮT)" : `${s.bScore.toFixed(2)} (${st.boons.length}B)`;
+      document.getElementById("sBoonBar").style.width = Math.min(100, s.bScore * 5) + "%";
+      const eqB = document.getElementById("sEquiBadge");
+      if (hasM(st, "EQUILIBRIUM")) {
+        eqB.textContent = `⚡ Equilibrium đang tích: +${st.pendingEquilibriumBonusPct}% / 600% (+100%/Curse — chờ Blue để xả!)`;
+        eqB.classList.remove("hidden");
+      } else eqB.classList.add("hidden");
+      document.getElementById("sUltWarn").classList.toggle("hidden", !ult);
+      document.getElementById("sHprWarn").classList.toggle("hidden", s.hprCnt === 0);
+
+      document.getElementById("invBadge").textContent = `${st.doneM.length}/${HardMaskEvaluator.effectiveMissionCap(st)}M · ${st.doneT.length}T · ${st.boons.length}B`;
+      document.getElementById("invMissions").innerHTML = st.doneM.length ? st.doneM.map(id => `<span class="badge b-green">${MISSIONS[id].name}</span>`).join("") : `<span class="c-muted" style="font-size:11px;">Chưa có</span>`;
+      document.getElementById("invTrials").innerHTML = st.doneT.length ? st.doneT.map(id => `<span class="badge b-crimson">${TRIALS[id].name} ✓</span>`).join("") : `<span class="c-muted" style="font-size:11px;">Chưa có</span>`;
+      document.getElementById("invBoons").innerHTML = st.boons.length ? st.boons.slice(-8).reverse().map(b => `<span class="badge ${b.rawHpr ? "b-crimson" : b.g.cls}">${b.name} (${b.pot}%${b.rawHpr ? " HPR!" : ""})</span>`).join("") : `<span class="c-muted" style="font-size:11px;">Chưa có</span>`;
+
+      document.getElementById("logBadge").textContent = `${st.log.length} dòng`;
+      document.getElementById("logList").innerHTML = st.log.length
+        ? st.log.slice(0, 40).map(l => `<div class="log-row ${l.fail ? "fail" : l.ev ? "ev" : ""}"><strong class="mono ${l.fail ? "c-crimson" : "c-green"}">C${l.c}</strong> <strong>${BEACONS[l.b] ? BEACONS[l.b].name : l.b}</strong> (${l.t}) — ${l.msg}</div>`).join("")
+        : `<div class="c-muted" style="font-size:12px;">Chọn một Beacon để bắt đầu Challenge #1 (0 / 12).</div>`;
+    }
+
+    // =========================================================================
+    // 7. MODALS & INTERACTIVE END CHEST
+    // =========================================================================
+    function openModal(t, s, html, canClose) {
+      document.getElementById("mTitle").textContent = t;
+      document.getElementById("mSub").textContent = s;
+      document.getElementById("mBody").innerHTML = html;
+      document.getElementById("mClose").classList.toggle("hidden", !canClose);
+      document.getElementById("modalBg").classList.remove("hidden");
+    }
+    function closeModal() { document.getElementById("modalBg").classList.add("hidden"); }
+
+    function openPendingModal() {
+      const m = G.modal; if (!m) return;
+      if (m.type === "BOON") {
+        window._tB = rollBoons(G, m.pot);
+        openModal(`Blue Beacon — Chọn Boon (${m.pot}%)`, "Xếp hạng theo Option 2 stat hierarchy & cảnh báo bẫy -HPR%.", window._tB.map((b, i) => `
+          <button class="modal-opt" onclick="pickBoon(${i})">
+            <div><strong>#${i + 1} ${b.name}</strong> <span class="badge ${b.g.cls}">${b.g.label} (${b.g.pwr}x)</span> <span class="badge">${b.sp}%</span> ${b.rawHpr ? `<span class="badge b-crimson">⚠️ RAW HPR TRAP!</span>` : ""}</div>
+            <span class="c-green" style="font-weight:800;">Chọn →</span>
+          </button>`).join(""), false);
+      } else if (m.type === "MISSION") {
+        const pool = Object.entries(MISSIONS).filter(([id]) => !hasAnyM(G, id)).map(([id, v]) => [id, v.w]);
+        const list = [];
+        for (let i = 0; i < Math.min(m.cnt, pool.length); i++) {
+          const rem = pool.filter(([id]) => !list.some(x => x.id === id)); if (!rem.length) break;
+          list.push({ id: wPick(rem), obj: rollMissionObj() });
+        }
+        list.sort((a, b) => MISSIONS[b.id].tier - MISSIONS[a.id].tier);
+        window._tM = list;
+        openModal(m.freeC4 ? "Sự Kiện C4 — Free Mission #1" : "Gray Beacon — Chọn Mission", "Xếp hạng theo Advisor (7 Objective chuẩn, không có clear quái).", list.map((x, i) => `
+          <button class="modal-opt" onclick="pickMission(${i})">
+            <div><strong>#${i + 1} ${MISSIONS[x.id].name}</strong> <span class="badge b-gold">Tier ${MISSIONS[x.id].tier}</span><div class="c-gold" style="font-size:11.5px;">Yêu cầu: ${x.obj.label}</div><div class="c-muted" style="font-size:11px;">${MISSIONS[x.id].desc}</div></div>
+            <span class="c-gold" style="font-weight:800;">Nhận →</span>
+          </button>`).join(""), false);
+      } else if (m.type === "TRIAL") {
+        const pool = Object.entries(TRIALS).filter(([id]) => !hasT(G, id)).map(([id, v]) => [id, v.w]);
+        const list = [];
+        for (let i = 0; i < Math.min(m.cnt, pool.length); i++) {
+          const rem = pool.filter(([id]) => !list.includes(id)); if (!rem.length) break;
+          list.push(wPick(rem));
+        }
+        list.sort((a, b) => TRIALS[b].tier - TRIALS[a].tier);
+        window._tT = list;
+        openModal("Crimson Beacon — Chọn Trial", "Xếp hạng theo Advisor kèm hình phạt thực tế.", list.map((id, i) => `
+          <button class="modal-opt" onclick="pickTrial(${i})">
+            <div><strong class="c-crimson">#${i + 1} ${TRIALS[id].name}</strong> <span class="badge b-crimson">Tier ${TRIALS[id].tier}</span><div class="c-gold" style="font-size:11.5px;">${TRIALS[id].lbl}</div><div class="c-muted" style="font-size:11px;">${TRIALS[id].desc}</div></div>
+            <span class="c-crimson" style="font-weight:800;">Nhận →</span>
+          </button>`).join(""), false);
+      } else if (m.type === "DEL_M") {
+        const badP = HardMaskEvaluator.computeDarkGrayForcedBadDeleteProb(G, 1);
+        openModal("Dark Gray — Xóa 1 Mission", `Rủi ro xóa trúng Mission bảo vệ: ${(badP * 100).toFixed(0)}%. Xóa Requiem sớm = MẤT ngay!`, G.doneM.map((id, i) => {
+          const safeDel = HardMaskEvaluator.isSafeDarkGrayDeleteTarget(id), prot = HardMaskEvaluator.isProtectedDeleteTarget(G, id);
+          return `<button class="modal-opt" onclick="pickDelM(${i})">
+            <div><strong>${MISSIONS[id].name}</strong> ${safeDel ? `<span class="badge b-green">SAFE KEEP</span>` : prot ? `<span class="badge b-crimson">PROTECTED</span>` : `<span class="badge">NEUTRAL</span>`}<div class="c-muted" style="font-size:11px;">${MISSIONS[id].desc}</div></div>
+            <span class="c-crimson" style="font-weight:800;">Xóa →</span>
+          </button>`;
+        }).join(""), false);
+      }
+    }
+
+    function finishModal() {
+      G.modal = null;
+      if (G.qFreeC4) { G.qFreeC4 = false; G.modal = { type: "MISSION", cnt: 3, freeC4: true }; openPendingModal(); return; }
+      closeModal(); if (!G.ended) genOffers(G); renderPlay();
+    }
+    function pickBoon(i) { G.boons.push(window._tB[i]); finishModal(); }
+    function pickMission(i) { const x = window._tM[i]; G.actM = { id: x.id, ...x.obj }; G.graySticky = false; G.chSinceM = 0; finishModal(); }
+    function pickTrial(i) { const id = window._tT[i], t = TRIALS[id]; G.actT = { id, obj: t.obj, target: t.target, progress: 0, lbl: t.lbl }; G.crimSticky = false; if (id === "SIDE_HUSTLE") G.timer = Math.min(75, G.timer); finishModal(); }
+    function pickDelM(i) { const rm = G.doneM.splice(i, 1)[0]; if (rm === "REQUIEM" && reqOn(G)) { G.reqRem = 0; G.reqState = "LOST"; } finishModal(); }
+
+    function rollLoot(pulls, mult) {
+      const items = [];
+      for (let i = 0; i < pulls; i++) {
+        const r = Math.random();
+        if (r < 0.00001 * mult) items.push({ t: "SHINY", n: "✨ SHINY MYTHIC (1/100k)", c: "loot-s" });
+        else if (r < 0.00005 * mult) items.push({ t: "MYTHIC", n: "🔥 MYTHIC ITEM (1/25k)", c: "loot-m" });
+        else if (r < 0.00005 * mult + 0.0001667) items.push({ t: "AUGMENT", n: "⭐ Lootrun Augment (1/6k)", c: "loot-a" });
+      }
+      items.push({ t: "FABLED", n: `Fabled Gear x${Math.max(1, Math.round(pulls * 0.06))}`, c: "" });
+      items.push({ t: "LE", n: `Liquid Emeralds (~${Math.max(1, Math.round(pulls * 0.08))} LE)`, c: "" });
+      return items;
+    }
+
+    function openChestModal(early) {
+      safe(() => {
+        if (!G) return;
+        if (early && !G.ended) { G.ended = true; G.endReason = `Chốt Run sớm tại C${G.done}`; renderPlay(); }
+        if (!G.chestOpen && hasT(G, "ALL_IN") && G.endSac > 0) { G.endRR += G.endSac * 3; G.endSac = 0; }
+        renderChestBody();
+      });
+    }
+    function doOpenChest() { if (!G || G.chestOpen) return; G.chestOpen = true; G.chestRolls.push(rollLoot(Math.max(1, G.pulls), 1)); renderChestBody(); }
+    function doRerollChest() { if (!G || !G.chestOpen || G.endRR <= 0) return; G.endRR--; G.chestRolls.push(rollLoot(Math.max(1, G.pulls), 1)); renderChestBody(); }
+    function doSacChest() { if (!G || !G.chestOpen || G.endSac <= 0) return; G.endSac--; G.chestRolls.push(rollLoot(Math.max(1, G.pulls), 2)); renderChestBody(); }
+
+    function renderChestBody() {
+      const p = Math.max(1, G.pulls), eff = Math.round(p * (1 + G.endRR));
+      const box = G.chestOpen && G.chestRolls.length
+        ? `<div class="loot-list">${G.chestRolls[G.chestRolls.length - 1].map(x => `<div class="loot-row ${x.c}"><span>${x.n}</span><span class="badge">${x.t}</span></div>`).join("")}</div>`
+        : `<div class="loot-list" style="text-align:center; padding:18px;">Bấm <strong>Mở Rương Ngay</strong> để roll ${p} pulls đầu tiên!</div>`;
+      openModal("🎁 Rương Phần Thưởng Cuối Run", G.endReason, `
+        <div class="mini-3">
+          <div class="mini-box"><div class="hud-lbl">Pulls</div><div class="mono c-gold" style="font-size:17px; font-weight:800;">${p}</div></div>
+          <div class="mini-box"><div class="hud-lbl">End RR / Sac</div><div class="mono" style="font-size:17px; font-weight:800;">${G.endRR} / ${G.endSac}</div></div>
+          <div class="mini-box"><div class="hud-lbl">Eff Pulls</div><div class="mono c-green" style="font-size:17px; font-weight:800;">${eff}</div></div>
+        </div>
+        ${box}
+        <div class="btn-row">
+          ${!G.chestOpen ? `<button class="btn btn-green" style="flex:1;" onclick="doOpenChest()">🎁 Mở Rương Ngay</button>`
+            : `<button class="btn btn-gold" style="flex:1;" ${G.endRR <= 0 ? "disabled" : ""} onclick="doRerollChest()">🎲 Reroll (-1 RR)</button>
+               <button class="btn btn-crimson" style="flex:1;" ${G.endSac <= 0 ? "disabled" : ""} onclick="doSacChest()">🩸 Sacrifice (2x Mythic)</button>`}
+          <button class="btn" onclick="startNewRun()">Run Mới</button>
+        </div>`, true);
+    }
+
+    // =========================================================================
+    // 8. MONTE CARLO & A/B BENCHMARK LAB + CANVAS 2D CHARTS
+    // =========================================================================
+    let mcBusy = false;
+    function rtBucket(rt) { return rt < 0.5 ? 0 : rt <= 4 ? 1 : rt <= 10 ? 2 : rt <= 18 ? 3 : 4; }
+    function rcBucket(rc) { return rc < 0.15 ? 0 : rc < 0.35 ? 1 : rc < 0.55 ? 2 : rc < 0.80 ? 3 : 4; }
+
+    function simBot(campId, goal, preset, calib, engine) {
+      const st = newState({ campId, goal, preset, calib, engine, build: "STANDARD", negHpr: false, dg15: false, debugObs: false });
+      genOffers(st);
+      const rtSt = Array.from({ length: 5 }, () => [0, 0]);
+      const rcTm = Array.from({ length: 5 }, () => [0, 0]);
+      let totSec = 0, totCh = 0, g = 0;
+      while (!st.ended && g < 130) {
+        g++;
+        const sr = RunStageEvaluator.evaluate(st), adv = RerollAdvisor.evaluate(st, sr);
+        if (adv.verdict === "REROLL NOW" && st.rr > 0) {
+          const prev = st.offers.map(x => x.b); recordSkips(st, "__RR__");
+          st.noRep = st.offers.filter(x => x.b === "RED" || x.b === "GREEN").map(x => x.b);
+          st.rr--; genOffers(st, prev); continue;
+        }
+        const o = st.offers.find(x => x.rank === 1) || st.offers[0];
+        const s = combatStats(st), rti = rtBucket(s.radThreat), rci = rcBucket(s.radCh), pf = st.fails;
+        const spent = resolveChal(st, o, true);
+        totSec += spent; totCh++;
+        rtSt[rti][0]++; if (st.fails > pf) rtSt[rti][1]++;
+        rcTm[rci][0]++; rcTm[rci][1] += spent;
+      }
+      const totRR = hasT(st, "ALL_IN") ? st.endRR + st.endSac * 3 : st.endRR;
+      return {
+        ch: st.done, fl: st.fails, p: st.pulls, rr: totRR, sac: st.endSac, eff: Math.round(st.pulls * (1 + totRR)),
+        m: st.doneM.length, t: st.doneT.length, gVan: st.graySkips > 14 ? 1 : 0,
+        gHit: st.grayStickyHits, obs: st.obsSeen, bail: st.bailoutHit ? 1 : 0,
+        avgSec: totCh ? totSec / totCh : 0, rtSt, rcTm
+      };
+    }
+
+    function summarize(res) {
+      const n = res.length;
+      const chA = res.map(r => r.ch).sort((a, b) => a - b), pA = res.map(r => r.p).sort((a, b) => a - b), eA = res.map(r => r.eff).sort((a, b) => a - b);
+      const totA = res.reduce((a, r) => a + r.ch + r.fl, 0), totF = res.reduce((a, r) => a + r.fl, 0);
+      const rtRates = Array.from({ length: 5 }, (_, i) => { const a = res.reduce((x, r) => x + r.rtSt[i][0], 0); return a ? res.reduce((x, r) => x + r.rtSt[i][1], 0) / a : 0; });
+      const rcSecs  = Array.from({ length: 5 }, (_, i) => { const a = res.reduce((x, r) => x + r.rcTm[i][0], 0); return a ? res.reduce((x, r) => x + r.rcTm[i][1], 0) / a : 0; });
+      return {
+        medCh: chA[n >> 1], avgCh: res.reduce((a, r) => a + r.ch, 0) / n,
+        c90: res.filter(r => r.ch >= 90).length / n, medP: pA[n >> 1], medEff: eA[n >> 1],
+        avgEff: res.reduce((a, r) => a + r.eff, 0) / n, fail: totF / Math.max(1, totA),
+        avgSec: res.reduce((a, r) => a + r.avgSec, 0) / n,
+        avgRR: res.reduce((a, r) => a + r.rr, 0) / n, avgSac: res.reduce((a, r) => a + r.sac, 0) / n,
+        bail: res.reduce((a, r) => a + r.bail, 0) / n,
+        avgM: res.reduce((a, r) => a + r.m, 0) / n, avgT: res.reduce((a, r) => a + r.t, 0) / n,
+        gVan: res.reduce((a, r) => a + r.gVan, 0) / n, avgGHit: res.reduce((a, r) => a + r.gHit, 0) / n,
+        avgObs: res.reduce((a, r) => a + r.obs, 0) / n,
+        myth100: (res.reduce((a, r) => a + r.eff * 0.00004, 0) / n) * 100,
+        rtRates, rcSecs
+      };
+    }
+
+    function runMonteCarlo() {
+      safe(() => {
+        if (mcBusy) return; mcBusy = true;
+        const camp = document.getElementById("mcCamp").value, goal = document.getElementById("mcGoal").value;
+        const preset = document.getElementById("mcPreset").value, tot = parseInt(document.getElementById("mcCount").value, 10);
+        document.getElementById("btnMcRun").disabled = true; document.getElementById("btnMcAB").disabled = true;
+        document.getElementById("mcProgWrap").classList.remove("hidden");
+        const res = []; let done = 0;
+        function step() {
+          const end = Math.min(tot, done + 25);
+          for (let i = done; i < end; i++) res.push(simBot(camp, goal, preset, activeCalib, activeEngine));
+          done = end;
+          const pct = Math.round((done / tot) * 100);
+          document.getElementById("mcProgBar").style.width = pct + "%";
+          document.getElementById("mcProgPct").textContent = pct + "%";
+          document.getElementById("mcProgLbl").textContent = `Đang chạy ${done}/${tot} runs (${activeEngine})...`;
+          if (done < tot) requestAnimationFrame(step);
+          else { mcBusy = false; document.getElementById("btnMcRun").disabled = false; document.getElementById("btnMcAB").disabled = false; showMc(camp, summarize(res)); }
+        }
+        requestAnimationFrame(step);
+      });
+    }
+
+    function runABBenchmark() {
+      safe(() => {
+        if (mcBusy) return; mcBusy = true;
+        const camp = document.getElementById("mcCamp").value, goal = document.getElementById("mcGoal").value;
+        const preset = document.getElementById("mcPreset").value, per = 250, tot = per * 2;
+        document.getElementById("btnMcRun").disabled = true; document.getElementById("btnMcAB").disabled = true;
+        document.getElementById("mcProgWrap").classList.remove("hidden");
+        const rV = [], rL = []; let done = 0;
+        function step() {
+          const end = Math.min(tot, done + 25);
+          for (let i = done; i < end; i++) {
+            if (i < per) rV.push(simBot(camp, goal, preset, activeCalib, "V268"));
+            else rL.push(simBot(camp, goal, preset, activeCalib, "LEGACY"));
+          }
+          done = end;
+          const pct = Math.round((done / tot) * 100);
+          document.getElementById("mcProgBar").style.width = pct + "%";
+          document.getElementById("mcProgPct").textContent = pct + "%";
+          document.getElementById("mcProgLbl").textContent = `A/B Benchmark: ${done}/${tot} runs...`;
+          if (done < tot) requestAnimationFrame(step);
+          else {
+            mcBusy = false; document.getElementById("btnMcRun").disabled = false; document.getElementById("btnMcAB").disabled = false;
+            const sV = summarize(rV), sL = summarize(rL);
+            document.getElementById("abMeta").textContent = `${CAMPS[camp].name} · ${CALIB[activeCalib].short} · 250 vs 250`;
+            document.getElementById("abBody").innerHTML = [
+              ["Med / Mean Eff Pulls", `${sV.medEff} / ${Math.round(sV.avgEff)}`, `${sL.medEff} / ${Math.round(sL.avgEff)}`, `${Math.round(sV.avgEff - sL.avgEff) >= 0 ? "+" : ""}${Math.round(sV.avgEff - sL.avgEff)} Eff`],
+              ["C90+ Completion %", `${(sV.c90 * 100).toFixed(1)}%`, `${(sL.c90 * 100).toFixed(1)}%`, `${((sV.c90 - sL.c90) * 100).toFixed(1)}%`],
+              ["Mean Challenges", sV.avgCh.toFixed(1), sL.avgCh.toFixed(1), `${(sV.avgCh - sL.avgCh).toFixed(1)} ch`],
+              ["Fail Rate / Chal", `${(sV.fail * 100).toFixed(2)}%`, `${(sL.fail * 100).toFixed(2)}%`, `${((sV.fail - sL.fail) * 100).toFixed(2)}%`],
+              ["Avg Clear Time / Chal", `${sV.avgSec.toFixed(1)}s`, `${sL.avgSec.toFixed(1)}s`, `${(sV.avgSec - sL.avgSec).toFixed(1)}s`],
+              ["Mean End RR / Sac", `${sV.avgRR.toFixed(2)} / ${sV.avgSac.toFixed(2)}`, `${sL.avgRR.toFixed(2)} / ${sL.avgSac.toFixed(2)}`, `${(sV.avgRR - sL.avgRR).toFixed(2)} RR`]
+            ].map(r => `<tr><td style="font-family:var(--sans); font-weight:700;">${r[0]}</td><td class="c-green">${r[1]}</td><td class="c-violet">${r[2]}</td><td class="c-gold">${r[3]}</td></tr>`).join("");
+            document.getElementById("abPanel").classList.remove("hidden");
+            showMc(camp, sV);
+          }
+        }
+        requestAnimationFrame(step);
+      });
+    }
+
+    function showMc(camp, s) {
+      const cal = CALIB[activeCalib];
+      document.getElementById("kChal").textContent = `${s.medCh} / ${s.avgCh.toFixed(1)}`;
+      document.getElementById("kC90").textContent = `C90+: ${(s.c90 * 100).toFixed(1)}%`;
+      document.getElementById("kEff").textContent = `${s.medEff} / ${Math.round(s.avgEff)}`;
+      document.getElementById("kPulls").textContent = `Med Base Pulls: ${s.medP}`;
+      document.getElementById("kFail").textContent = (s.fail * 100).toFixed(2) + "%";
+      document.getElementById("kFailEmp").textContent = `Emp: ${(cal.campFail[camp] * 100).toFixed(2)}%`;
+      document.getElementById("kPace").textContent = `${s.avgSec.toFixed(1)}s/ch`;
+      document.getElementById("kRrSac").textContent = `RR: ${s.avgRR.toFixed(1)} · Sac: ${s.avgSac.toFixed(1)}`;
+      document.getElementById("kObj").textContent = `${s.avgM.toFixed(1)}M · ${s.avgT.toFixed(1)}T`;
+      document.getElementById("kVan").textContent = `Gray Vanish: ${(s.gVan * 100).toFixed(0)}%`;
+      document.getElementById("kMono").textContent = `${s.avgGHit.toFixed(1)} / ${s.avgObs.toFixed(1)}`;
+      document.getElementById("kBail").textContent = `Bailout: ${(s.bail * 100).toFixed(1)}%`;
+      document.getElementById("kMyth").textContent = s.myth100.toFixed(2);
+      document.getElementById("mcResWrap").classList.remove("hidden");
+      window._lastMc = s;
+      drawRtChart(s.rtRates);
+      drawRadTimeChart(s.rcSecs);
+    }
+
+    function drawRtChart(sim) {
+      const c = document.getElementById("cCurse"); if (!c) return;
+      const r = c.parentElement.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+      const W = Math.max(250, r.width), H = Math.max(190, r.height);
+      c.width = W * dpr; c.height = H * dpr;
+      const ctx = c.getContext("2d"); ctx.scale(dpr, dpr); ctx.clearRect(0, 0, W, H);
+      const lbls = CALIB.ELITE_1000.rtLbl, emp = CALIB[activeCalib].empRt;
+      const maxR = Math.max(0.10, ...sim, ...emp) * 1.15;
+      const pL = 34, pR = 12, pT = 16, pB = 24, pW = W - pL - pR, pH = H - pT - pB;
+      const gW = pW / lbls.length, bW = Math.min(28, gW * 0.45);
+      lbls.forEach((l, i) => {
+        const cx = pL + i * gW + gW / 2, bh = (sim[i] / maxR) * pH;
+        ctx.fillStyle = "#34d399"; ctx.fillRect(cx - bW / 2, pT + pH - bh, bW, bh);
+        ctx.fillStyle = "#94a3b8"; ctx.font = "10px monospace"; ctx.textAlign = "center"; ctx.fillText(l, cx, H - 7);
+      });
+      ctx.save(); ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 2; ctx.setLineDash([4, 4]); ctx.beginPath();
+      emp.forEach((v, i) => { const cx = pL + i * gW + gW / 2, y = pT + pH - (v / maxR) * pH; i ? ctx.lineTo(cx, y) : ctx.moveTo(cx, y); });
+      ctx.stroke(); ctx.restore();
+      ctx.fillStyle = "#e5e7eb"; ctx.font = "10px monospace"; ctx.textAlign = "right";
+      ctx.fillText((maxR * 100).toFixed(0) + "%", pL - 4, pT + 8); ctx.fillText("0%", pL - 4, pT + pH);
+    }
+
+    function drawRadTimeChart(secs) {
+      const c = document.getElementById("cRadTime"); if (!c) return;
+      const r = c.parentElement.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+      const W = Math.max(250, r.width), H = Math.max(190, r.height);
+      c.width = W * dpr; c.height = H * dpr;
+      const ctx = c.getContext("2d"); ctx.scale(dpr, dpr); ctx.clearRect(0, 0, W, H);
+      const lbls = ["0-14%", "15-34%", "35-54%", "55-79%", "80-100%"];
+      const maxS = Math.max(100, ...secs) * 1.15;
+      const pL = 36, pR = 12, pT = 16, pB = 24, pW = W - pL - pR, pH = H - pT - pB;
+      const gW = pW / lbls.length, bW = Math.min(28, gW * 0.45);
+      lbls.forEach((l, i) => {
+        const cx = pL + i * gW + gW / 2, bh = (secs[i] / maxS) * pH;
+        ctx.fillStyle = "#f59e0b"; ctx.fillRect(cx - bW / 2, pT + pH - bh, bW, bh);
+        if (secs[i] > 0) { ctx.fillStyle = "#fde68a"; ctx.font = "9.5px monospace"; ctx.textAlign = "center"; ctx.fillText(Math.round(secs[i]) + "s", cx, pT + pH - bh - 4); }
+        ctx.fillStyle = "#94a3b8"; ctx.font = "10px monospace"; ctx.textAlign = "center"; ctx.fillText(l, cx, H - 7);
+      });
+      ctx.fillStyle = "#e5e7eb"; ctx.font = "10px monospace"; ctx.textAlign = "right";
+      ctx.fillText(Math.round(maxS) + "s", pL - 4, pT + 8); ctx.fillText("0s", pL - 4, pT + pH);
+    }
+
+    // =========================================================================
+    // 9. TAB 3 RADIANCE MODEL, SCENARIO TABLE & EXPORTS
+    // =========================================================================
+    function downloadJson(name, obj) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" }));
+      a.download = name; a.click();
+    }
+    function exportSimModel() { safe(() => downloadJson("sim_model_v31.json", { version: "3.1", calib: CALIB, camps: CAMPS })); }
+    function exportRunLog() { safe(() => downloadJson(`wynnlootrun_replay_C${G ? G.done : 0}.json`, G || {})); }
+
+    function renderCalibTab() {
+      const eL = CALIB.ELITE_1000.L, aL = CALIB.ALL_239.L;
+      document.getElementById("tblLogistic").innerHTML = [
+        ["intercept", eL.intercept, aL.intercept, "Nền rủi ro khi chưa có Radiance"],
+        ["log1p_mob_ehp / curses_div_20", `+${eL.wEhp} / +${eL.wCur}`, `+${aL.wEhp} / +${aL.wCur}`, "Curse thường (HP/DMG/RES) tăng rất nhẹ"],
+        ["boons_div_5", eL.wBoon, aL.wBoon, "Bảo vệ mỗi 5 điểm Boon"],
+        ["radThreat (RP × R%)", `+${eL.radBase} × RT`, `+${aL.radBase} × RT`, "Tương tác trực tiếp Radiant Power × Radiant Chance%"],
+        ["Joint Thresholds", "RP8/25% +0.45 · RP14/45% +0.95 · RP22/65% +1.10", "Scale ×1.15", "Chỉ kích hoạt khi CẢ Power và Chance cùng cao"],
+        ["Task Rad Mult", "Def 1.35 · Slay 1.25", "Loot 0.75 · Dest 0.65", "Độ nhạy quái Radiant theo loại Task"],
+        ["Clear Time Stretch", "+65% R% + 30% R%×(RP/15)", "Slay/Def 1.0x · Loot/Dest 0.55x", "Rad Chance% cao kéo dài thời gian clear (+0% → +95%)"]
+      ].map(r => `<tr><td><strong>${r[0]}</strong></td><td class="c-gold">${r[1]}</td><td class="c-crimson">${r[2]}</td><td style="font-family:var(--sans); color:var(--muted);">${r[3]}</td></tr>`).join("");
+
+      // 5-Scenario Table (Silent Expanse, C60, 10 Boons)
+      const scenarios = [
+        { name: "1. Curse thường cực cao (60C, 0 Rad)", c: { hp: 20, dmg: 20, res: 20, rp: 0, rc: 0 } },
+        { name: "2. Rad Power cao, R% thấp (RP 15, 10%)", c: { hp: 10, dmg: 10, res: 10, rp: 15, rc: 4 } },
+        { name: "3. Rad Power thấp, R% cao (RP 3, 75%)", c: { hp: 10, dmg: 10, res: 10, rp: 3, rc: 30 } },
+        { name: "4. Rad Power & R% trung bình (RP 10, 50%)", c: { hp: 10, dmg: 10, res: 10, rp: 10, rc: 20 } },
+        { name: "5. Rad Power & R% cực cao (RP 22, 80%)", c: { hp: 10, dmg: 10, res: 10, rp: 22, rc: 32 } }
+      ];
+      document.getElementById("tblScenarios").innerHTML = scenarios.map(sc => {
+        const mock = newState({ calib: "ELITE_1000", campId: "SILENT_EXPANSE", build: "STANDARD" });
+        mock.done = 60; mock.curses = sc.c;
+        for (let i = 0; i < 10; i++) mock.boons.push({ name: "Looter", g: BOON_GROUPS[0], pot: 300, rawHpr: false });
+        const s = combatStats(mock), dSlay = estimateChallengeDurationSec(mock, "Slay");
+        return `<tr>
+          <td style="font-family:var(--sans); font-weight:700;">${sc.name}</td>
+          <td>${sc.c.hp}/${sc.c.dmg}/${sc.c.res}/${sc.c.rp}/${sc.c.rc}</td>
+          <td class="${s.radThreat >= 12 ? "c-crimson" : s.radThreat >= 4 ? "c-gold" : "c-green"}">${s.radThreat.toFixed(1)}</td>
+          <td>${(failProb(mock, "Slay", "ELITE_1000") * 100).toFixed(1)}%</td>
+          <td class="c-crimson">${(failProb(mock, "Defend", "ELITE_1000") * 100).toFixed(1)}%</td>
+          <td class="c-green">${(failProb(mock, "Loot Chests", "ELITE_1000") * 100).toFixed(1)}%</td>
+          <td class="c-gold">~${dSlay.totalSec}s (+${dSlay.radSlowPct}% Rad%)</td>
+        </tr>`;
+      }).join("");
+
+      document.getElementById("tblCamps").innerHTML = Object.entries(CAMPS).map(([id, c]) => `
+        <tr><td style="font-family:var(--sans); font-weight:700;">${c.name}</td><td>${c.tier}</td><td>+${Math.round(c.hp * 100)}% / +${Math.round(c.dmg * 100)}%</td><td>+${c.sec}s</td><td class="c-gold">${c.medSec}s</td><td class="c-crimson">${(CALIB.ELITE_1000.campFail[id] * 100).toFixed(2)}%</td></tr>
+      `).join("");
+    }
+
+    function switchTab(t) {
+      ["play", "mc", "cal"].forEach(k => {
+        document.getElementById("tab-" + k).classList.toggle("hidden", k !== t);
+        document.getElementById("tBtn-" + k).classList.toggle("active", k === t);
+      });
+      if (t === "mc" && window._lastMc) {
+        setTimeout(() => { drawRtChart(window._lastMc.rtRates); drawRadTimeChart(window._lastMc.rcSecs); }, 40);
+      }
+    }
+
+    window.onload = function () {
+      safe(() => {
+        const opts = Object.entries(CAMPS).map(([id, c]) => `<option value="${id}">${c.name} (${c.tier})</option>`).join("");
+        document.getElementById("selCamp").innerHTML = opts;
+        document.getElementById("mcCamp").innerHTML = opts;
+        document.getElementById("selCamp").value = "SILENT_EXPANSE";
+        document.getElementById("mcCamp").value = "SILENT_EXPANSE";
+        fillBuildSelect();
+        updateHeaderBadges();
+        renderCalibTab();
+        startNewRun();
+      });
+    };
+  </script>
+</body>
+</html>
