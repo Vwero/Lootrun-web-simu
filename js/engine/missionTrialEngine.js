@@ -1,4 +1,4 @@
-/* Missions, Trials & Curses Engine (Updated for Patch 2.2.7) */
+/* Missions, Trials & Curses Engine (Updated for Patch 2.2.7 — v4.1) */
 import { MISSIONS } from '../data/missions.js';
 import { addLog, hasMission } from './state.js';
 import { computeDerivedMetrics } from './challengeEngine.js';
@@ -18,24 +18,27 @@ export function applyCurses(s, rawCount, isFlatPorphy) {
   }
 
   const keys = ['HEALTH', 'DAMAGE', 'RESISTANCE', 'RAD_POWER', 'RAD_CHANCE'];
+  if (!s._turnCursesAdded) s._turnCursesAdded = [];
   for (let i = 0; i < count; i++) {
     const k = keys[Math.floor(Math.random() * keys.length)];
     s.curseBuckets[k] = (s.curseBuckets[k] || 0) + 1;
+    s._turnCursesAdded.push({ key: k, source: isFlatPorphy ? 'Porphyrophobia' : '' });
   }
   s.totalCurses += count;
 
-  // Equilibrium: +100% potency per curse gained (cap +600%)
   if (hasMission(s, 'EQUILIBRIUM')) {
     const added = count * 100;
     const before = s.pendingEquilibriumBonusPct;
     s.pendingEquilibriumBonusPct = Math.min(600, before + added);
     const actualGain = s.pendingEquilibriumBonusPct - before;
     if (actualGain > 0) {
+      if (s._turnExtraLines) {
+        s._turnExtraLines.push({ text: '[Equilibrium: +' + actualGain + '% Potency tích lũy -> +' + s.pendingEquilibriumBonusPct + '%]', cls: 'curse' });
+      }
       addLog(s, '⚡ Equilibrium: +' + actualGain + '% Potency tích lũy (Chờ xả: +' + s.pendingEquilibriumBonusPct + '% vào Blue)', 'curse');
     }
   }
 
-  // Opal Offering: burns weakest Boon per curse
   if (hasMission(s, 'OPAL_OFFERING') && s.boons.length > 0) {
     s.boons.sort((a, b) => a.potencyPct - b.potencyPct);
     const burn = Math.min(s.boons.length, count);
@@ -46,6 +49,9 @@ export function applyCurses(s, rawCount, isFlatPorphy) {
       opalPulls += 1 + 2 * Math.floor(Math.max(0, effP - 100) / 50);
     }
     s.currentPulls += opalPulls;
+    if (s._turnExtraLines) {
+      s._turnExtraLines.push({ text: '[Opal Offering: Đốt ' + burn + ' Boon -> +' + opalPulls + ' Pulls]', cls: 'good' });
+    }
     addLog(s, '💎 Opal Offering: Đốt ' + burn + ' Boon -> +' + opalPulls + ' Pulls!', 'good');
   }
 
@@ -54,6 +60,7 @@ export function applyCurses(s, rawCount, isFlatPorphy) {
 }
 
 export function cleanseHighestCurses(s, amount) {
+  if (!s._turnCursesRemoved) s._turnCursesRemoved = [];
   let rem = amount;
   while (rem > 0 && s.totalCurses > 0) {
     let bestK = null;
@@ -64,6 +71,7 @@ export function cleanseHighestCurses(s, amount) {
     if (!bestK) break;
     s.curseBuckets[bestK] -= 1;
     s.totalCurses -= 1;
+    s._turnCursesRemoved.push({ key: bestK });
     rem--;
   }
 }
@@ -120,7 +128,6 @@ export function completeMission(s, m) {
     rewards.push('Kích hoạt hiệu ứng nội tại: ' + (MISSIONS[m.id] ? MISSIONS[m.id].desc : m.desc));
   }
 
-  // Patch 2.2.7: Sacrificial Ritual gives +2 challenges per completion (nerfed from 3 -> 2)
   if (hasMission(s, 'SACRIFICIAL_RITUAL')) {
     const mInfo = computeDerivedMetrics(s);
     const add = Math.min(mInfo.headroomCap, 2);
@@ -155,7 +162,7 @@ export function completeTrial(s, t) {
     rewards.push('+2 End Reward Rerolls');
   } else if (t.id === 'WARMTH_DEVOURER') {
     s.endRerolls += 1; s.endSacrifices += 1;
-    rewards.push('+1 End Reroll & +1 End Sacrifice');
+    rewards.push('+1 End Reroll & +1 End Sacrifice (dừng trừ 3 Challenges/lượt!)');
   } else if (t.id === 'TREASURY_BILL') {
     const boost = Math.ceil(s.currentPulls * 0.60);
     s.currentPulls += boost;
@@ -163,12 +170,13 @@ export function completeTrial(s, t) {
   } else if (t.id === 'LIGHTS_OUT') {
     const rad = s.curseBuckets.RAD_POWER || 0;
     const bonusPulls = rad * 3;
+    if (!s._turnCursesRemoved) s._turnCursesRemoved = [];
+    for (let i = 0; i < rad; i++) s._turnCursesRemoved.push({ key: 'RAD_POWER' });
     s.curseBuckets.RAD_POWER = 0;
     s.totalCurses = Math.max(0, s.totalCurses - rad);
     s.currentPulls += bonusPulls;
     rewards.push('Tẩy sạch ' + rad + ' Rad Power -> +' + bonusPulls + ' Pulls');
   } else if (t.id === 'SPREZZATURA') {
-    // Patch 2.2.7: 6 challenges per End Reroll (nerfed from 5 -> 6)
     const rr = Math.max(1, Math.floor(s.sprezDelayCounter / 6));
     s.endRerolls += rr;
     rewards.push('+' + rr + ' End Rerolls (2.2.7: 6 chals/RR)');

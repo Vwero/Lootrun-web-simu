@@ -1,4 +1,4 @@
-/* Beacon Offer Generator, Spawn Gates & Core Challenge Loop (ES Module) */
+/* Beacon Offer Generator, Spawn Gates & Core Challenge Loop (ES Module — v4.1) */
 import { CALIB } from '../data/calibration.js';
 import { BEACONS } from '../data/beacons.js';
 import { MISSIONS, formatObjective, rollMissionTarget } from '../data/missions.js';
@@ -18,14 +18,20 @@ export function createInitialState(opts) {
   return s;
 }
 
-export function effectiveTier(s, beaconId, vibrant) {
-  let t = vibrant ? 1 : 0;
-  t += (s.aquaStacks || 0);
-  if (s.rainbowRemaining > 0) t += 1;
-  if (hasMission(s, 'ROUTE_INDIGO') && (beaconId === 'PURPLE' || beaconId === 'BLUE')) {
-    t = Math.max(2, t + 1);
-  }
-  return clamp(t, 0, 3);
+/**
+ * Exact Wynncraft Beacon Tier Calculation (Matches RunState.effectiveTier):
+ *  - Normal (0 Aqua, no Vib/Rainbow) -> T0 (Blue +100%, Gray 1/3, Purple +2P/+2C)
+ *  - Vibrant (Natural Vibrant OR Rainbow active, 0 Aqua) -> T1 (Blue +200%, Gray 1/4, Purple +4P/+4C, Red +9)
+ *  - Aqua stacks (+1..3) apply to all beacons EXCEPT Aqua itself
+ *  - Beleza Pura (+1) applies to all OTHER beacons when Aqua is in the CURRENT offer
+ *  - Route Indigo (+2) applies to Purple & Blue
+ */
+export function effectiveTier(s, beaconId, vibrant, hasAquaInCurrentOffer) {
+  const tVib = (s.rainbowRemaining > 0 || vibrant) ? 1 : 0;
+  const tAqua = beaconId === 'AQUA' ? 0 : clamp(s.aquaStacks || 0, 0, 3);
+  const tBeleza = (beaconId !== 'AQUA' && hasMission(s, 'BELEZA_PURA') && Boolean(hasAquaInCurrentOffer)) ? 1 : 0;
+  const tIndigo = ((beaconId === 'PURPLE' || beaconId === 'BLUE') && hasMission(s, 'ROUTE_INDIGO')) ? 2 : 0;
+  return clamp(tVib + tAqua + tBeleza + tIndigo, 0, 3);
 }
 
 function phaseKey(c) {
@@ -147,12 +153,11 @@ export function generateOffer(s) {
   const natVibRate = hasMission(s, 'HIGH_SPIRITS')
     ? CALIB.beaconMechanics.natural_vibrant_rate_high_spirits
     : CALIB.beaconMechanics.natural_vibrant_rate_base;
-  const belezaActive = hasMission(s, 'BELEZA_PURA') && chosen.includes('AQUA');
+  const hasAquaInOffer = chosen.includes('AQUA');
 
   const offer = chosen.map((type, idx) => {
     const vibrant = s.rainbowRemaining > 0 || Math.random() < natVibRate;
-    let tier = effectiveTier(s, type, vibrant);
-    if (belezaActive && type !== 'AQUA') tier = clamp(tier + 1, 0, 3);
+    const tier = effectiveTier(s, type, vibrant, hasAquaInOffer);
     const taskType = rollTaskType(s);
     const hazard = evaluateChallengeHazard(s, taskType);
 
@@ -185,7 +190,13 @@ export function generateOffer(s) {
     if (s.requiemRemainingSec > 0) {
       addLog(s, 'C' + (s.challengesCompleted + 1) + ' Violet trong offer — Requiem chặn +6 Curses!', 'good');
     } else {
+      const beforeIdx = (s._turnCursesAdded || []).length;
       applyCurses(s, 6, true);
+      if (s.lastChallengeSummary) {
+        const addedSlice = (s._turnCursesAdded || []).slice(beforeIdx);
+        s.lastChallengeSummary.cursesAdded = s.lastChallengeSummary.cursesAdded.concat(addedSlice);
+        s.lastChallengeSummary.extraLines.push({ text: '[Porphyrophobia: Violet trong offer -> +6 Curses]', cls: 'curse' });
+      }
       addLog(s, 'C' + (s.challengesCompleted + 1) + ' Violet (CURSE) — Porphyrophobia (Violet trong offer): +6 Curses', 'curse');
     }
   }
@@ -335,6 +346,28 @@ export function selectMenuOption(s, idx) {
   }
 }
 
+function describeChaosEffect(beaconId, tier, s) {
+  const tv = CALIB.beaconMechanics.tier_values;
+  switch (beaconId) {
+    case 'PURPLE': {
+      const mult = hasMission(s, 'PORPHYROPHOBIA') ? 2 : 1;
+      return '+' + tv.PURPLE[tier] + ' Curse, +' + (tv.PURPLE[tier] * mult) + ' End Reward Pulls';
+    }
+    case 'RED':
+      return '+' + tv.RED[tier] + ' Challenges to this Lootrun. Gain no Time Bonus for completing them.';
+    case 'YELLOW':
+      return 'Spawn ' + tv.YELLOW_CHESTS[tier] + ' Flying Chests';
+    case 'GREEN':
+      return '+' + tv.GREEN_SEC[tier] + 's Time to this Lootrun.';
+    case 'PINK':
+      return '+' + tv.PINK[tier] + ' Beacon Rerolls';
+    case 'AQUA':
+      return 'Empower your next Beacon Effect (+' + tv.AQUA[tier] + ' Tier)';
+    default:
+      return BEACONS[beaconId] ? BEACONS[beaconId].desc : '';
+  }
+}
+
 function applyBeaconEffect(s, beaconId, tier, isChaosExtra) {
   const tv = CALIB.beaconMechanics.tier_values;
   const m = computeDerivedMetrics(s);
@@ -344,11 +377,13 @@ function applyBeaconEffect(s, beaconId, tier, isChaosExtra) {
       let pot = tv.BLUE_POTENCY_PCT[tier];
       if (s.pendingEquilibriumBonusPct > 0) {
         pot = Math.min(1000, pot + s.pendingEquilibriumBonusPct);
+        s._turnExtraLines.push({ text: '[Equilibrium xả +' + s.pendingEquilibriumBonusPct + '% -> Blue ' + pot + '% Potency]', cls: 'good' });
         addLog(s, '⚡ Equilibrium xả +' + s.pendingEquilibriumBonusPct + '% -> Blue đạt ' + pot + '% Potency!', 'good');
         s.pendingEquilibriumBonusPct = 0;
       }
       if (!isChaosExtra) {
         s.blueUsed += 1;
+        s._turnExtraLines.push({ text: '[+1 Boon (' + pot + '% Potency)]', cls: 'good' });
         openBoonMenu(s, pot);
       } else {
         const randBoon = BOONS[Math.floor(Math.random() * BOONS.length)];
@@ -381,6 +416,7 @@ function applyBeaconEffect(s, beaconId, tier, isChaosExtra) {
       let bonusPulls = hasMission(s, 'JESTERS_TRICK') ? chests * 2 : chests;
       if (hasMission(s, 'INTEREST_SCHEME')) bonusPulls += Math.ceil(s.currentPulls * 0.03);
       s.currentPulls += bonusPulls;
+      if (!isChaosExtra) s._turnExtraLines.push({ text: '[+' + chests + ' Flying Chests]', cls: 'gold' });
       if (hasMission(s, 'CLEANSING_GREED') && s.totalCurses > 0) {
         const cl = Math.min(s.totalCurses, chests * 2);
         cleanseHighestCurses(s, cl);
@@ -399,12 +435,17 @@ function applyBeaconEffect(s, beaconId, tier, isChaosExtra) {
         s.timerSec = Math.max(45, s.timerSec - Math.round(sec * 0.45));
         s.currentPulls += multPulls;
         advanceObjective(s, 'GAIN_PULLS', multPulls);
+        s._turnExtraLines.push({ text: '[Chronotrigger: +' + multPulls + ' Pulls]', cls: 'good' });
         addLog(s, '⏳ Chronotrigger: Đổi thời gian lấy +' + multPulls + ' Pulls!', 'good');
       } else {
         const sideHustleActive = s.activeTrial && s.activeTrial.id === 'SIDE_HUSTLE';
         s.timerSec = sideHustleActive ? Math.min(75, s.timerSec + sec) : (s.timerSec + sec);
+        if (!isChaosExtra) s._turnExtraLines.push({ text: '[+' + sec + 's Time]', cls: 'good' });
         advanceObjective(s, 'GAIN_TIME', sec);
-        if (hasMission(s, 'BACKUP_BEAT') && sec >= 300) s.beaconRerolls += 1;
+        if (hasMission(s, 'BACKUP_BEAT') && sec >= 300) {
+          s.beaconRerolls += 1;
+          s._turnExtraLines.push({ text: '[Backup Beat: +1 Beacon Reroll]', cls: 'good' });
+        }
       }
       break;
     }
@@ -412,6 +453,7 @@ function applyBeaconEffect(s, beaconId, tier, isChaosExtra) {
       const add = Math.min(m.headroomCap, tv.RED[tier]);
       s.remainingChallenges += add;
       s.redRemaining += add;
+      if (!isChaosExtra) s._turnExtraLines.push({ text: '[+' + add + ' Challenges (Red — No Time Bonus)]', cls: 'gold' });
       break;
     }
     case 'ORANGE': {
@@ -419,24 +461,34 @@ function applyBeaconEffect(s, beaconId, tier, isChaosExtra) {
       if (s.choices < 6) s.choices += 1;
       s.orangeStacks.push(dur);
       s.orangeRemaining = Math.max.apply(null, s.orangeStacks);
+      if (!isChaosExtra) s._turnExtraLines.push({ text: '[+1 Beacon Choice (' + dur + ' ch)]', cls: 'gold' });
       break;
     }
     case 'AQUA': {
-      s.aquaStacks = Math.min(3, s.aquaStacks + tv.AQUA[tier]);
+      const add = tv.AQUA[tier];
+      s.aquaStacks = Math.min(3, s.aquaStacks + add);
+      if (!isChaosExtra) s._turnExtraLines.push({ text: '[+' + add + ' Aqua Stack (Next Tier +' + s.aquaStacks + ')]', cls: 'good' });
       break;
     }
     case 'PINK': {
-      s.beaconRerolls += tv.PINK[tier];
+      const add = tv.PINK[tier];
+      s.beaconRerolls += add;
+      if (!isChaosExtra) s._turnExtraLines.push({ text: '[+' + add + ' Beacon Rerolls]', cls: 'good' });
       break;
     }
     case 'WHITE': {
-      s.remainingChallenges += Math.min(m.headroomCap, tv.WHITE[tier]);
+      const add = Math.min(m.headroomCap, tv.WHITE[tier]);
+      s.remainingChallenges += add;
+      if (!isChaosExtra) s._turnExtraLines.push({ text: '[+' + add + ' Max Challenges (White)]', cls: 'good' });
       break;
     }
     case 'RAINBOW': {
-      s.rainbowRemaining = Math.max(s.rainbowRemaining, tv.RAINBOW[tier]);
+      const dur = tv.RAINBOW[tier];
+      s.rainbowRemaining = Math.max(s.rainbowRemaining, dur);
+      if (!isChaosExtra) s._turnExtraLines.push({ text: '[Rainbow Vibrant (' + dur + ' ch)]', cls: 'gold' });
       if (hasTrialDone(s, 'DYING_LIGHT')) {
         s.endSacrifices += 1;
+        s._turnExtraLines.push({ text: '[Dying Light + Rainbow: +1 End Sacrifice]', cls: 'good' });
         addLog(s, '🌈 Dying Light + Rainbow: +1 End Sacrifice!', 'good');
       }
       break;
@@ -460,6 +512,10 @@ export function pickOffer(s, offerIndex, advisorMeta) {
   if (s.runEnded || s.pendingMenu) return null;
   const offer = s.currentOffer[offerIndex];
   if (!offer) return null;
+
+  s._turnCursesAdded = [];
+  s._turnCursesRemoved = [];
+  s._turnExtraLines = [];
 
   const beaconId = offer.type;
   const tier = offer.tier;
@@ -491,6 +547,7 @@ export function pickOffer(s, offerIndex, advisorMeta) {
     s.timerSec = afterDrain;
   }
 
+  const requiemActiveBefore = s.requiemRemainingSec > 0;
   if (s.requiemRemainingSec > 0) {
     s.requiemRemainingSec = Math.max(0, s.requiemRemainingSec - timeSpent);
   }
@@ -500,16 +557,23 @@ export function pickOffer(s, offerIndex, advisorMeta) {
     if (s.monoObscuredColors[col] <= 0) delete s.monoObscuredColors[col];
   }
 
+  let mobScaled = false;
+  let noScaleReason = '';
+  let completeChaosInfo = null;
+
   if (failed) {
     s.failedChallenges += 1;
     s.remainingChallenges = Math.max(0, s.remainingChallenges - 1);
     s.aquaStacks = 0;
-    // FAIL ALWAYS scales mob HP & Damage!
-    if (s.requiemRemainingSec <= 0) {
+    if (!requiemActiveBefore) {
       s.mobScaleLevel += 1;
+      mobScaled = true;
+    } else {
+      noScaleReason = 'Requiem Shield (0% Mob Scale)';
     }
     if (s.activeTrial && s.activeTrial.id === 'HUBRIS') {
       s.activeTrial = null;
+      s._turnExtraLines.push({ text: '[Hubris HỎNG do Fail Challenge!]', cls: 'fail' });
       addLog(s, '💥 Hubris HỎNG vì fail challenge!', 'fail');
     }
     addLog(s, '❌ C' + (s.challengesCompleted + 1) + ' ' + BEACONS[beaconId].name + ' (' + taskType + ') — FAIL! (-' + timeSpent + 's, -1 Rem, Quái vẫn scale Lv.' + s.mobScaleLevel + ')', 'fail');
@@ -519,11 +583,14 @@ export function pickOffer(s, offerIndex, advisorMeta) {
     s.usedCounts[beaconId] = (s.usedCounts[beaconId] || 0) + 1;
     s.lastCompletedBeacon = beaconId;
 
-    // GREEN BEACON EXCEPTION: Completing Green Beacon does NOT increase mob HP/Damage scaling!
     if (beaconId === 'GREEN') {
       s.greenNoScaleCount += 1;
-    } else if (s.requiemRemainingSec <= 0) {
+      noScaleReason = 'Green Beacon (Mobs gain no buffs)';
+    } else if (requiemActiveBefore) {
+      noScaleReason = 'Requiem Shield (0% Mob Scale)';
+    } else {
       s.mobScaleLevel += 1;
+      mobScaled = true;
     }
 
     if (beaconId !== 'AQUA') s.aquaStacks = 0;
@@ -573,9 +640,23 @@ export function pickOffer(s, offerIndex, advisorMeta) {
     applyBeaconEffect(s, beaconId, tier, false);
 
     if (hasMission(s, 'COMPLETE_CHAOS')) {
-      const extraPool = ['PURPLE', 'YELLOW', 'GREEN', 'PINK', 'AQUA'];
-      applyBeaconEffect(s, extraPool[Math.floor(Math.random() * extraPool.length)], 0, true);
+      const natVibRate = hasMission(s, 'HIGH_SPIRITS')
+        ? CALIB.beaconMechanics.natural_vibrant_rate_high_spirits
+        : CALIB.beaconMechanics.natural_vibrant_rate_base;
+      const extraPool = ['PURPLE', 'RED', 'YELLOW', 'GREEN', 'PINK', 'AQUA'];
+      const extraB = extraPool[Math.floor(Math.random() * extraPool.length)];
+      const chaosVib = s.rainbowRemaining > 0 || Math.random() < natVibRate;
+      const chaosTier = chaosVib ? 1 : 0;
+      applyBeaconEffect(s, extraB, chaosTier, true);
+      const bObj = BEACONS[extraB];
+      completeChaosInfo = {
+        beaconId: extraB,
+        title: (chaosVib ? 'Vibrant ' : '') + bObj.name + ' Beacon',
+        color: bObj.color,
+        effectText: describeChaosEffect(extraB, chaosTier, s)
+      };
     }
+
     if (hasMission(s, 'BALANCING_ACT') && s.totalCurses > 0) cleanseHighestCurses(s, 2);
 
     advanceObjective(s, 'COMPLETE_CHALS', 1);
@@ -584,6 +665,16 @@ export function pickOffer(s, offerIndex, advisorMeta) {
     advanceObjective(s, 'OPEN_CHESTS', virtChests);
     advanceObjective(s, 'KILL_RADIANT_MOBS', radMobs);
     if (campGain > 0) advanceObjective(s, 'GAIN_TIME', campGain);
+
+    // WARMTH DEVOURER: If still active after finishing challenge, consume 3 Remaining Challenges!
+    if (s.activeTrial && s.activeTrial.id === 'WARMTH_DEVOURER') {
+      const wDrain = Math.min(s.remainingChallenges, 3);
+      if (wDrain > 0) {
+        s.remainingChallenges -= wDrain;
+        s._turnExtraLines.push({ text: '[-' + wDrain + ' Challenges (Warmth Devourer)]', cls: 'fail' });
+        addLog(s, '🔥 Warmth Devourer: Tiêu hao -' + wDrain + ' Remaining Challenges (còn ' + s.remainingChallenges + ')', 'fail');
+      }
+    }
 
     if (s.activeTrial && s.activeTrial.id === 'SPREZZATURA') s.sprezDelayCounter += 1;
     if (s.activeTrial && s.activeTrial.id === 'GAMBLING_BEAST') s.endRerolls += 1;
@@ -598,7 +689,28 @@ export function pickOffer(s, offerIndex, advisorMeta) {
     );
   }
 
-  // Record decision trace for Export Log & Weight Reinforcement
+  const pullsDelta = s.currentPulls - pullsBefore;
+  const bMeta = BEACONS[beaconId];
+
+  s.lastChallengeSummary = {
+    challengeNumber: failed ? (s.challengesCompleted + 1) : s.challengesCompleted,
+    beaconId: beaconId,
+    beaconTitle: (offer.vibrant ? 'Vibrant ' : '') + bMeta.name + ' Beacon',
+    beaconColor: bMeta.color,
+    taskType: taskType,
+    failed: failed,
+    timeSpent: timeSpent,
+    pullsDelta: pullsDelta,
+    mobScaled: mobScaled,
+    mobDmgAddedPct: mobScaled ? Math.round(mBefore.campSpec.mob_dmg_per_chal * 100) : 0,
+    mobHpAddedPct: mobScaled ? Math.round(mBefore.campSpec.mob_hp_per_chal * 100) : 0,
+    noScaleReason: noScaleReason,
+    extraLines: s._turnExtraLines.slice(),
+    cursesAdded: s._turnCursesAdded.slice(),
+    cursesRemoved: s._turnCursesRemoved.slice(),
+    completeChaos: completeChaosInfo
+  };
+
   const advTop1 = advisorMeta && advisorMeta.top1 ? advisorMeta.top1 : null;
   s.decisionTrace.push({
     step: s.decisionTrace.length + 1,
@@ -620,7 +732,7 @@ export function pickOffer(s, offerIndex, advisorMeta) {
     durationSec: timeSpent,
     failProbPct: Number((hazard.failProb * 100).toFixed(2)),
     failed: failed,
-    pullsDelta: s.currentPulls - pullsBefore
+    pullsDelta: pullsDelta
   });
 
   if (!failed && s.challengesCompleted >= 4 && !s.freeMissionC4Done && !s.pendingMenu) {

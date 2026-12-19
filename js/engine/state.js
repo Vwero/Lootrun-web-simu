@@ -1,4 +1,12 @@
-/* RunState Factory & Core Helpers (ES Module) */
+/* RunState Factory & Core Helpers (ES Module — v4.1) */
+export const CURSE_LABELS = {
+  HEALTH:     { add: '[+25% Enemy Health]',      remove: '[-25% Enemy Health]' },
+  DAMAGE:     { add: '[+25% Enemy Damage]',      remove: '[-25% Enemy Damage]' },
+  RESISTANCE: { add: '[+2.5% Enemy Resistance]', remove: '[-2.5% Enemy Resistance]' },
+  RAD_POWER:  { add: '[+1 Radiance Power]',      remove: '[-1 Radiance Power]' },
+  RAD_CHANCE: { add: '[+2.5% Radiance Chance]',  remove: '[-2.5% Radiance Chance]' }
+};
+
 export function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
 }
@@ -73,7 +81,7 @@ export function createBaseState(opts) {
     remainingChallenges: 12,
     maxBaseChallenges: 100,
     failedChallenges: 0,
-    mobScaleLevel: 0, // Independent from challengesCompleted: Green PASS does NOT increment; FAIL DOES increment!
+    mobScaleLevel: 0,
     greenNoScaleCount: 0,
 
     timerSec: 300,
@@ -107,7 +115,7 @@ export function createBaseState(opts) {
     completedMissions: [],
     deletedMissions: [],
     activeMission: null,
-    lastCompletedMissionNotice: null, // Shown prominently in UI after completing a Mission
+    lastCompletedMissionNotice: null,
 
     completedTrials: [],
     activeTrial: null,
@@ -131,8 +139,12 @@ export function createBaseState(opts) {
     hprTrapTriggered: false,
 
     lastCompletedBeacon: null,
+    lastChallengeSummary: null,
+    _turnCursesAdded: [],
+    _turnCursesRemoved: [],
+    _turnExtraLines: [],
     currentOffer: [],
-    decisionTrace: [], // Logged for Export & Weight Reinforcement
+    decisionTrace: [],
     runEnded: false,
     endReason: '',
     chestOpened: false,

@@ -13,6 +13,7 @@ import { renderStatsHeader } from './ui/statsHeader.js';
 import { renderStatusSidebar } from './ui/statusSidebar.js';
 import { renderMissionNotice, renderPendingMenu } from './ui/missionModal.js';
 import { renderStageBanner, renderBeaconBoard } from './ui/beaconBoard.js';
+import { renderChallengeSummary } from './ui/challengeSummary.js';
 import { renderChestPanel } from './ui/chestPanel.js';
 import { renderWarriorBreakdown, renderRunLog } from './ui/logPanel.js';
 import { executeMonteCarlo, executeAbBenchmark, drawMcCharts } from './ui/mcLab.js';
@@ -106,6 +107,10 @@ function renderAll() {
         if (activeTab === 'analytics') renderAnalyticsTab(state);
       });
     }
+  });
+  renderChallengeSummary(document.getElementById('challenge-summary-area'), state, function() {
+    state.lastChallengeSummary = null;
+    renderAll();
   });
   renderBeaconBoard(document.getElementById('offer-grid'), state, adv, function(idx) {
     safeRun(function() {

@@ -6,7 +6,7 @@ export const TRIALS = {
   ADRENALINE_JUNKIE:  { id: 'ADRENALINE_JUNKIE',  name: 'Adrenaline Junkie',  objType: 'GAIN_PULLS',        target: 45,  baseEv: 78, desc: '+2 End Reward Rerolls khi hoàn thành.' },
   MONOCHROMOKOPIA:    { id: 'MONOCHROMOKOPIA',    name: 'Monochromokopia',    objType: 'GAIN_PULLS',        target: 30,  baseEv: 76, desc: '+1 White, Gray & Dark Gray vào pool; màu beacon vừa chọn bị ẩn trong 7 chals!' },
   ULTIMATE_SACRIFICE: { id: 'ULTIMATE_SACRIFICE', name: 'Ultimate Sacrifice', objType: 'SURVIVE_CHALS',     target: 12,  baseEv: 79, desc: '+2 End Sacrifices (12 chals — VÔ HIỆU HÓA toàn bộ Boon khi đang làm!).' },
-  WARMTH_DEVOURER:    { id: 'WARMTH_DEVOURER',    name: 'Warmth Devourer',    objType: 'GAIN_PULLS',        target: 40,  baseEv: 74, desc: '+1 End Reroll & +1 End Sacrifice (rút ngắn nhẹ Remaining khi chưa xong).' },
+  WARMTH_DEVOURER:    { id: 'WARMTH_DEVOURER',    name: 'Warmth Devourer',    objType: 'GAIN_PULLS',        target: 25,  baseEv: 76, desc: '+1 End Reroll & +1 End Sacrifice (25 Pulls — TRỪ 3 Remaining Challenges sau mỗi chall chưa hoàn thành!).' },
   ALL_IN:             { id: 'ALL_IN',             name: 'All In',             objType: 'GAIN_CURSES',       target: 24,  baseEv: 75, desc: 'Đổi mỗi Sacrifice thành +3 End Rerolls (NHÂN ĐÔI 2x Curse nhận vào khi đang làm!).' },
   SPREZZATURA:        { id: 'SPREZZATURA',        name: 'Sprezzatura',        objType: 'GAIN_CURSES',       target: 15,  baseEv: 70, desc: '2.2.7: +1 End Reroll mỗi 6 challenge trì hoãn chưa làm xong Trial.' },
   CHRONOTRIGGER:      { id: 'CHRONOTRIGGER',      name: 'Chronotrigger',      objType: 'SURVIVE_CHALS',     target: 12,  baseEv: 74, desc: 'Đóng băng nhận giờ Camp khi đang làm; xong thì Green trừ giờ để nhân % Pulls!' },
