@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WynnLootrun Tactical Simulator v4.0 — Warrior Ascendancy &amp; Idol (Patch 2.2.7)</title>
+  <link rel="stylesheet" href="./css/tokens.css" />
+  <link rel="stylesheet" href="./css/layout.css" />
+  <link rel="stylesheet" href="./css/components.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-badge">WLR v4.0</span>
+        <div>
+          <h1>WynnLootrun Tactical Simulator</h1>
+          <small>Patch 2.2.7 · Modular ES Modules · Warrior Ascendancy &amp; Idol (WynnBuilder Formula) · 49-Run Elite</small>
+        </div>
+      </div>
+      <div class="controls-row">
+        <div class="pill-group" title="Chọn build Warrior (dữ liệu chuẩn WynnBuilder 2.2.7.0)">
+          <button id="btn-bld-asc" class="pill-btn active-gold">🛡️ Ascendancy</button>
+          <button id="btn-bld-idol" class="pill-btn">⚡ Idol</button>
+        </div>
+        <div class="pill-group">
+          <button id="btn-adv-v268" class="pill-btn active">🧠 v2.6.8 Stage-Risk</button>
+          <button id="btn-adv-v266" class="pill-btn">📐 v2.6.6 Legacy</button>
+        </div>
+        <div class="pill-group">
+          <button id="btn-cal-elite" class="pill-btn active-emerald">⚡ Elite 49 Runs</button>
+          <button id="btn-cal-all" class="pill-btn">📊 All 239 Runs</button>
+        </div>
+      </div>
+    </div>
+    <nav class="tabs">
+      <button id="tabbtn-play" class="tab-btn active">🎮 Giả Lập Từng Lượt (Wynnbuilder UI)</button>
+      <button id="tabbtn-mc" class="tab-btn">📊 Monte Carlo &amp; A/B Lab</button>
+      <button id="tabbtn-analytics" class="tab-btn">📦 Export Log, Reinforce &amp; AI Analytics</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <div id="err-banner" class="menu-box hidden" style="border-color:var(--crimson);color:#fca5a5;font-size:12px;font-weight:700"></div>
+
+    <!-- TAB 1: WYNNBUILDER-STYLE SIMULATION -->
+    <section id="tab-play">
+      <div class="setup-bar">
+        <div class="setup-fields">
+          <label class="field">Camp
+            <select id="sel-camp">
+              <option value="SILENT_EXPANSE" selected>Silent Expanse (Hard)</option>
+              <option value="SKY">Sky Islands (Standard)</option>
+              <option value="CORKUS">Corkus (Easy)</option>
+              <option value="FRUMA_EAST">Fruma East (Hard)</option>
+              <option value="FRUMA_WEST">Fruma West (Hard)</option>
+              <option value="MOLTEN">Molten Heights (Easy)</option>
+              <option value="COTL_SOUTH">CotL South (Standard)</option>
+              <option value="COTL_NORTH">CotL North (Standard)</option>
+            </select>
+          </label>
+          <label class="field">Goal
+            <select id="sel-goal">
+              <option value="MAX_PULL" selected>MAX_PULL</option>
+              <option value="CASHOUT">CASHOUT</option>
+              <option value="SACRIFICE_STACK">SACRIFICE_STACK</option>
+              <option value="FLYING_CHEST">FLYING_CHEST</option>
+            </select>
+          </label>
+          <label class="field">Cast CPS
+            <input type="number" id="inp-cps" value="12" min="3" max="18" step="1" style="width:66px" />
+          </label>
+          <label class="field">AoE Mobs
+            <input type="number" id="inp-targets" value="6" min="2" max="15" step="1" style="width:66px" />
+          </label>
+          <label class="field" style="flex-direction:row;align-items:center;gap:4px;margin-top:12px">
+            <input type="checkbox" id="chk-p226" /> DG C15+
+          </label>
+          <label class="field" style="flex-direction:row;align-items:center;gap:4px;margin-top:12px">
+            <input type="checkbox" id="chk-hpr" /> Bẫy -HPR%
+          </label>
+          <label class="field" style="flex-direction:row;align-items:center;gap:4px;margin-top:12px">
+            <input type="checkbox" id="chk-reveal" /> 👁️ Hé lộ Obscured
+          </label>
+        </div>
+        <div class="setup-fields">
+          <button id="btn-new-run" class="btn btn-crimson">🔄 Run Mới (0/12)</button>
+          <button id="btn-auto-1" class="btn btn-emerald">⚡ Auto 1 Bước</button>
+          <button id="btn-auto-all" class="btn">⏩ Auto Hết Run &amp; Mở Rương</button>
+          <button id="btn-open-chest" class="btn btn-gold">📦 Mở Rương Ngay</button>
+        </div>
+      </div>
+
+      <!-- TOP STATS STRIP ABOVE BEACONS (DPS, eHP, Boon Potency, Curse, Radiance Power & Chance) -->
+      <div id="wb-stats-strip" class="wb-stats-strip"></div>
+
+      <!-- MISSION COMPLETION REWARD BANNER -->
+      <div id="mission-notice-area"></div>
+
+      <!-- MAIN 2-COLUMN WORKSPACE: LEFT = BEACONS, RIGHT = REMAIN + GRAY/CRIMSON -->
+      <div class="workspace-grid">
+        <div>
+          <div id="stage-banner" class="stage-banner"></div>
+          <div id="menu-area"></div>
+          <div id="end-chest-area"></div>
+          <div class="panel">
+            <div class="panel-title">
+              <span>🎯 Beacon Offer (Chọn lượt tiếp theo · Green Beacon KHÔNG tăng scale quái)</span>
+              <span style="font-size:11px;color:var(--muted)">Patch 2.2.7</span>
+            </div>
+            <div id="offer-grid" class="offer-grid"></div>
+          </div>
+        </div>
+
+        <!-- RIGHT SIDEBAR: REMAIN ON TOP, ACTIVE/COMPLETE GRAY & CRIMSON DIRECTLY BELOW -->
+        <aside id="status-sidebar"></aside>
+      </div>
+
+      <!-- LOWER GRID: WARRIOR SPELL BREAKDOWN & RUN LOG -->
+      <div class="lower-grid">
+        <div class="panel">
+          <div class="panel-title"><span>⚔️ Chi Tiết Build Warrior, Sát Thương Kỹ Năng &amp; Boons</span></div>
+          <div id="warrior-panel"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-title">
+            <span>📜 Nhật Ký Run (Virtual Mobs / Radiant / Green No-Scale / Chests)</span>
+            <span id="log-count" style="font-size:11px;color:var(--muted)">0 dòng</span>
+          </div>
+          <div id="log-box" class="log-box"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: MONTE CARLO & A/B LAB -->
+    <section id="tab-mc" class="hidden">
+      <div class="setup-bar">
+        <div class="setup-fields">
+          <label class="field">Số lượng Run
+            <input type="number" id="mc-count" value="300" min="50" max="2000" step="50" />
+          </label>
+          <button id="btn-run-mc" class="btn btn-emerald">🚀 Chạy Monte Carlo</button>
+          <button id="btn-run-ab" class="btn btn-gold">⚖️ A/B Benchmark (v2.6.8 vs v2.6.6 &amp; Ascendancy vs Idol)</button>
+        </div>
+        <span style="font-size:11px;color:var(--muted)">Dùng chung Camp, Goal, CPS, AoE Mobs &amp; Calibration đang chọn</span>
+      </div>
+      <div id="mc-summary"></div>
+      <div id="ab-summary" class="panel" style="margin-top:10px"></div>
+      <div class="chart-grid">
+        <canvas id="chart-pulls"></canvas>
+        <canvas id="chart-curses"></canvas>
+      </div>
+    </section>
+
+    <!-- TAB 3: EXPORT LOGS, WEIGHT REINFORCE, AI TOKEN PACKER & MANUAL CHEST -->
+    <section id="tab-analytics" class="hidden">
+      <div class="panel">
+        <div class="panel-title">
+          <span>💾 Xuất Run Log (Đẩy Lên Thư Mục /logs/ GitHub) &amp; Reinforce Weight</span>
+          <span id="archive-meta" style="font-size:11px;color:var(--muted)"></span>
+        </div>
+        <div class="setup-fields" style="margin-bottom:10px">
+          <button id="btn-exp-json" class="btn btn-emerald">⬇️ Export Run Hiện Tại (.json)</button>
+          <button id="btn-exp-csv" class="btn">⬇️ Export Bảng Quyết Định (.csv)</button>
+          <button id="btn-exp-all" class="btn btn-gold">📦 Export Toàn Bộ Archive (.json)</button>
+          <button id="btn-apply-reinforce" class="btn btn-crimson">🧠 Áp Dụng Đề Xuất Chỉnh Weight</button>
+          <button id="btn-reset-reinforce" class="btn">↩️ Reset Override</button>
+          <button id="btn-clear-archive" class="btn">🗑️ Xóa Archive Local</button>
+        </div>
+        <table>
+          <thead><tr><th>Beacon</th><th>Đề Xuất Delta</th><th>Người Chơi Chọn Thay</th><th>Bị Bỏ Khi Top 1</th><th>Đang Áp Dụng</th></tr></thead>
+          <tbody id="reinforce-table-body"></tbody>
+        </table>
+      </div>
+
+      <div class="lower-grid">
+        <div class="panel">
+          <div class="panel-title">
+            <span>🤖 AI Token-Packed Prompt Bundle (Tiết Kiệm Token)</span>
+            <span id="ai-token-meta" style="font-size:11px;color:var(--muted)"></span>
+          </div>
+          <textarea id="ai-prompt-preview" rows="11" style="width:100%;font-family:var(--font-mono);font-size:11px;margin-bottom:8px" readonly></textarea>
+          <div class="setup-fields">
+            <button id="btn-copy-ai" class="btn btn-emerald">📋 Copy Prompt + JSON Gọn</button>
+            <button id="btn-dl-ai" class="btn">⬇️ Tải prompt.md</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title"><span>🎁 Test Độc Lập Rương Cuối Run (Nhập Tay Pulls / RR / Sac)</span></div>
+          <div class="setup-fields" style="margin-bottom:10px">
+            <label class="field">Pulls <input type="number" id="man-pulls" value="450" min="1" max="5000" style="width:85px" /></label>
+            <label class="field">End RR <input type="number" id="man-rr" value="5" min="0" max="30" style="width:70px" /></label>
+            <label class="field">Sac <input type="number" id="man-sac" value="1" min="0" max="10" style="width:65px" /></label>
+            <button id="btn-man-chest" class="btn btn-gold" style="margin-top:12px">🎲 Roll Rương Ngay</button>
+          </div>
+          <div id="man-chest-out" style="padding:9px;border-radius:7px;background:var(--panel-2);font-size:12px;min-height:60px;color:var(--text)">
+            Nhập thông số và bấm Roll Rương Ngay để mô phỏng từng pull Mythic / Shiny / Augment.
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">
+          <span>🧬 Thông Số Scale 8 Camp &amp; Tải Bộ Hiệu Chuẩn</span>
+          <div style="display:flex;gap:6px">
+            <button id="btn-dl-elite" class="btn btn-emerald">⬇️ sim_model_1000plus.json</button>
+            <button id="btn-dl-all" class="btn">⬇️ sim_model_239.json</button>
+          </div>
+        </div>
+        <table>
+          <thead><tr><th>Camp</th><th>HP Scale</th><th>DMG Scale</th><th>Camp Time</th><th>Tốc Độ Thực</th><th>Fail/Chall</th></tr></thead>
+          <tbody id="camp-table-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
