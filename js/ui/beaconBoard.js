@@ -1,4 +1,4 @@
-/* Left Column: Advisor Stage-Risk Banner & Interactive Beacon Offer Board */
+/* Left Column: Advisor Stage-Risk Banner & Interactive Beacon Offer Board (v4.4) */
 import { BEACONS } from '../data/beacons.js';
 import { esc } from './uiHelpers.js';
 
@@ -13,6 +13,7 @@ export function renderStageBanner(container, s, adv, onReroll) {
       '</div>' +
       '<div style="font-size:11px;color:var(--muted);margin-top:2px">' +
         'Rush vs Delay: <b>' + esc(adv.rushVerdict) + '</b>' +
+        ' · Ngưỡng RR: <b>' + Math.round(adv.threshold) + 'đ</b>' +
         (st.opalPhase !== 'NONE' ? ' · Opal: <b>' + st.opalPhase + '</b>' : '') +
         ' · ' + esc(adv.rerollReason) +
       '</div>' +
@@ -24,6 +25,15 @@ export function renderStageBanner(container, s, adv, onReroll) {
 
   const btn = container.querySelector('#btn-reroll');
   if (btn) btn.onclick = onReroll;
+}
+
+function tierBadgeClass(t) {
+  if (t === 'S+') return 'tier-sp';
+  if (t === 'S') return 'tier-s';
+  if (t === 'A') return 'tier-a';
+  if (t === 'B') return 'tier-b';
+  if (t === 'C') return 'tier-c';
+  return 'tier-avoid';
 }
 
 export function renderBeaconBoard(container, s, adv, onPickOffer) {
@@ -48,18 +58,26 @@ export function renderBeaconBoard(container, s, adv, onPickOffer) {
       : item.tags.map(t => '<span class="tag tag-good">' + esc(t) + '</span>').join('') +
         item.warnings.map(w => '<span class="tag tag-warn">' + esc(w) + '</span>').join('');
 
-    const bdHtml = item.terms.map(t =>
-      '<div class="bd-row"><span>' + esc(t.label) + '</span><span style="color:' + (t.delta >= 0 ? '#6ee7b7' : '#fca5a5') + '">' + (t.delta >= 0 ? '+' : '') + t.delta + '</span></div>'
-    ).join('');
+    const bdHtml = item.terms.map(t => {
+      const lCol = t.layer === 'ovr' ? '#fcd34d' : (t.layer === 'stage' ? '#7dd3fc' : (t.layer === 'syn' ? '#e9d5ff' : '#a1a1aa'));
+      return '<div class="bd-row">' +
+        '<span style="color:' + lCol + '">' + esc(t.label) + '</span>' +
+        '<span style="color:' + (t.delta >= 0 ? '#6ee7b7' : '#fca5a5') + '">' + (t.delta >= 0 ? '+' : '') + t.delta + '</span>' +
+      '</div>';
+    }).join('');
 
     const failPct = (off.failProb * 100).toFixed(1);
     const failColor = off.failProb >= 0.12 ? '#fca5a5' : (off.failProb >= 0.05 ? '#fcd34d' : '#6ee7b7');
+    const sTier = item.scoreTier || 'B';
 
     return '<div class="' + cardCls + '">' +
       '<div>' +
         '<div class="b-head">' +
           '<div class="b-name" style="color:' + titleColor + '">' + (isRank1 ? '🏆 ' : '') + titleText + '</div>' +
-          '<div class="b-score">' + item.totalScore + 'đ</div>' +
+          '<div style="display:flex;align-items:center;gap:4px">' +
+            '<span class="tier-badge ' + tierBadgeClass(sTier) + '">' + esc(sTier) + '</span>' +
+            '<div class="b-score">' + item.totalScore + 'đ</div>' +
+          '</div>' +
         '</div>' +
         '<div style="font-size:11px;color:#d4d4d8;margin:4px 0">' + descText + '</div>' +
         '<div class="b-tags">' + tagsHtml + '</div>' +
@@ -69,7 +87,7 @@ export function renderBeaconBoard(container, s, adv, onPickOffer) {
           '<span>' + esc(off.taskType) + ' · ~' + off.estDurationSec + 's' + (off.radTimeStretchPct > 0 ? ' (+' + off.radTimeStretchPct + '% Rad%)' : '') + '</span>' +
           '<span style="color:' + failColor + ';font-weight:700">Fail ' + failPct + '%</span>' +
         '</div>' +
-        '<details class="bd-details"><summary>🔍 Chi tiết Weight (' + item.terms.length + ')</summary><div class="bd-list">' + bdHtml + '</div></details>' +
+        '<details class="bd-details"><summary>🔍 Chi tiết 6-Layer Weight (' + item.terms.length + ')</summary><div class="bd-list">' + bdHtml + '</div></details>' +
         '<button class="btn ' + (isRank1 ? 'btn-emerald' : '') + '" style="width:100%;margin-top:7px" data-oidx="' + off.index + '" ' + (s.runEnded || s.pendingMenu ? 'disabled' : '') + '>Chọn Beacon #' + (off.index + 1) + '</button>' +
       '</div>' +
     '</div>';

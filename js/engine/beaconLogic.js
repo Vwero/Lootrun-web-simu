@@ -1,4 +1,4 @@
-/* Beacon Offer Generator, Spawn Gates & Core Challenge Loop (ES Module — v4.3) */
+/* Beacon Offer Generator, Spawn Gates & Core Challenge Loop (ES Module — v4.4) */
 import { CALIB } from '../data/calibration.js';
 import { BEACONS } from '../data/beacons.js';
 import { MISSIONS, formatObjective, rollMissionTarget } from '../data/missions.js';
@@ -106,7 +106,14 @@ export function generateOffer(s) {
     const pity = Math.min(0.06, Math.max(0, c - 10) * 0.0025);
     baseWeights.RAINBOW = (baseWeights.RAINBOW || 0.01) + pity;
   }
-  if ((s.usedCounts.WHITE || 0) >= maxUses(s, 'WHITE') || s.remainingChallenges === 1) baseWeights.WHITE = 0;
+  const curHeadroom = Math.max(0, (s.maxBaseChallenges - s.failedChallenges) - (s.challengesCompleted + s.remainingChallenges));
+  if ((s.usedCounts.WHITE || 0) >= maxUses(s, 'WHITE') || curHeadroom <= 0) {
+    baseWeights.WHITE = 0;
+  } else {
+    // Undiluted eligible WHITE weight (calibrated from NextOfferProbabilityModel: 3.2% early, ~1.5-2.2% mid)
+    const minEligibleWhite = c < 10 ? 0.032 : (c < 20 ? 0.022 : (c <= 70 ? 0.015 : 0.008));
+    baseWeights.WHITE = Math.max(baseWeights.WHITE || 0, minEligibleWhite);
+  }
   if ((s.blueUsed || 0) >= maxUses(s, 'BLUE')) baseWeights.BLUE = 0;
   if (s.lastLock.hadRed) baseWeights.RED = 0;
   if (s.lastLock.hadGreen) baseWeights.GREEN = 0;
@@ -739,6 +746,8 @@ export function pickOffer(s, offerIndex, advisorMeta) {
     s.remainingChallenges = Math.max(0, s.remainingChallenges - 1);
     s.usedCounts[beaconId] = (s.usedCounts[beaconId] || 0) + 1;
     s.lastCompletedBeacon = beaconId;
+    if (beaconId === 'PURPLE') s.purpleStreak = (s.purpleStreak || 0) + 1;
+    else if (beaconId === 'BLUE' || beaconId === 'VIOLET' || beaconId === 'GREEN') s.purpleStreak = 0;
 
     if (beaconId === 'GREEN') {
       s.greenNoScaleCount += 1;

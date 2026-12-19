@@ -1,19 +1,13 @@
-# WynnLootrun Tactical Simulator v4.0 (Modular ES Modules — GitHub Pages)
+# WynnLootrun Tactical Simulator v4.4 (Full 6-Layer Weight Port — GitHub Pages)
 
-Web giả lập chiến thuật **Wynncraft Lootrun (Patch 2.2.7 / Mod v2.6.8 Stage-Risk Engine)** viết theo kiến trúc **ES Modules thuần** (không cần server/bundler), tối ưu cho **GitHub Pages**.
+Web giả lập chiến thuật **Wynncraft Lootrun (Patch 2.2.7 / Full Port Hệ Thống Weight 6 Tầng từ `WynLootrun-main`)** viết theo kiến trúc **ES Modules thuần** tối ưu cho **GitHub Pages**.
 
-## Điểm nâng cấp chính ở v4.0
-- **Kiến trúc chia nhỏ file hoàn toàn (`/css/`, `/js/data/`, `/js/engine/`, `/js/advisor/`, `/js/ui/`, `/js/analytics/`):** Tách riêng dữ liệu, lõi mô phỏng, thuật toán weight, giao diện và công cụ xuất log.
-- **Lõi Warrior `eHP` & `DPS` chuẩn WynnBuilder 2.2.7.0:**
-  - **Warrior Ascendancy (Paladin / Fallen):** Giữ nguyên combo `War Scream` liên tục → `Uppercut` (`Sacred Surge` + `Consecration` + `Fireworks` + `Hallowed Blaze`) + `Bash` kích `Radiance` (+12% IDs), **tự điều tiết CPS cân bằng giữa Blood Pact & HPR** để cast liên tục không tụt máu; `Divine Right` chuyển HP Boons thành cả eHP lẫn sát thương Smite hàng triệu.
-  - **Warrior Idol (Battle Monk Generalist):** Main cycle `[Bash(P) > Upper > Charge] + 2x [Upper(P) > Charge > Scream]` + `Cyclone` đạt `200k+ DPS` đơn mục tiêu ở 12 CPS và giảm ~14% thời gian di chuyển.
-- **Scale quái chuẩn Patch 2.2.7:**
-  - Tách biến `mobScaleLevel`: **PASS Green Beacon không tăng scale quái**; **FAIL Challenge vẫn trừ thời gian và tăng scale quái**.
-  - Cập nhật Mission/Trial 2.2.7 (`Gain Time` 7–10p, `Open Chests` 7–10, `Blue` 1 Boon, `Sacrificial Ritual` +2, `Sprezzatura` 6 chals/RR).
-- **Revamp UI phong cách Wynnbuilder:** Thanh chỉ số (`DPS 1T/AoE`, `eHP`, `Boon Potency`, `Curse`, `Radiance Power`, `Radiance Chance`) nằm trên cùng; bên trái là Beacon Offer; sát bên phải là bảng `Red / Orange / Rainbow / Requiem Remain` và ngay bên dưới là `Active Gray` / `Complete Gray` / `Crimson`; có banner thưởng hoàn thành Mission.
-- **Export Log, Reinforce Weight & AI Token Packer:** Xuất `.json`/`.csv` để đẩy vào `/logs/` trên GitHub, đề xuất chỉnh weight từ hành vi chọn khác Advisor, kèm `sql/schema_neon.sql` và script `tools/pack_analytics.py` tiết kiệm token cho AI.
-
-## Triển khai lên GitHub Pages
-1. Giải nén toàn bộ thư mục này vào gốc nhánh `main` của kho GitHub.
-2. Vào **Settings → Pages → Build and deployment**: chọn `Deploy from a branch`, nhánh `main`, thư mục `/ (root)` rồi bấm **Save**.
-3. Mở `https://<username>.github.io/<repo>/` (Lưu ý: ES Modules `type="module"` yêu cầu chạy qua HTTP như GitHub Pages hoặc `python -m http.server`, không mở bằng `file://`).
+## Nâng cấp nổi bật ở v4.4
+- **Port trọn bộ kiến trúc Weight 6 tầng từ `WynLootrun-main`:**
+  - `weightsConfig.js`: Giữ nguyên bộ hằng số chuẩn (`requireAquaBeforeWhite = true`, delta tiers `3/7/14/20/28/45`, `maxModifierCap = ±60`, ngưỡng Reroll `74/66`).
+  - `dynamicWeights.js`: Ma trận 8 trục động theo 4 `Goal` (`MAX_PULL`, `CASHOUT`, `SACRIFICE_STACK`, `FLYING_CHEST`) + 4 hệ số `PoolMultipliers`.
+  - `synergyMatrix.js`: Tách `normalDelta` (kẹp ±60) và `overrideDelta` (xuyên trần cho `Emergency Save` White `+75/+115`, Green `+115`).
+  - `stageEvaluator.js` + `stageRiskOverlay.js`: 7 giai đoạn vòng đời, rủi ro 4 trục kèm `PaceMetrics`, bộ lọc `Skip Crimson 1/2 (-68)`, bảo trì xuyên giai đoạn (`lowRunwayCritical/Warning`, `Orange 6->5`, `Dark Gray 1/k`).
+  - `beaconCycleController.js` + `aquaAndScarcity.js` + `nextOfferProb.js`: Chu kỳ `Porphy/Equilibrium`, `Chronotrigger`, `Jester's Scheme`, `Ostinato`, chi phí cơ hội 2 lượt của `Aqua` và mô hình xác suất without-replacement.
+- **Sửa dứt điểm lỗi kẹt C12–C24 ở Auto Run:** Mở khóa `WHITE` ở `Rem = 1` và khôi phục trọng số spawn `WHITE` không bị pha loãng khi chưa dùng hết lượt; thêm badge hạng **`S+ / S / A / B / C / AVOID`** ngay trên từng thẻ Beacon.
+- **Giữ nguyên toàn bộ tính năng v4.0–v4.3:** Build **Warrior Ascendancy** (HPR-balanced CPS) & **Idol** chuẩn WynnBuilder 2.2.7, đủ **33/33 Missions** & **14/14 Trials**, **Lootrun Tokens (0–3)**, **True Sacrifice `S / (S+1)` + Camp Bank**, bảng tóm tắt sau challenge kiểu Minecraft chat, Monte Carlo A/B và Export Log.

@@ -1,4 +1,4 @@
-/* RunState Factory & Core Helpers (ES Module — v4.3) */
+/* RunState Factory & Core Helpers (ES Module — v4.4) */
 export const MAX_TOKENS_PER_RUN = 3;
 export const TOKEN_PULLS_BONUS = 10;
 export const TOKEN_REROLL_BONUS = 1;
@@ -121,7 +121,7 @@ export function createBaseState(opts) {
     optimismExcluded: [],
     pendingEquilibriumBonusPct: 0,
 
-    // Live Mission Accumulators (v4.3)
+    // Live Mission Accumulators (v4.4)
     trainingArcTimeAcc: 0,
     trainingArcVioletBonus: 0,
     backupBeatTimeAcc: 0,
@@ -162,6 +162,7 @@ export function createBaseState(opts) {
     hprTrapTriggered: false,
 
     lastCompletedBeacon: null,
+    purpleStreak: 0,
     lastChallengeSummary: null,
     _turnCursesAdded: [],
     _turnCursesRemoved: [],
