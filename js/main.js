@@ -1,4 +1,4 @@
-/* WynnLootrun Tactical Simulator v4.2 — ES Module Entry Point */
+/* WynnLootrun Tactical Simulator v4.3 — ES Module Entry Point */
 import { CALIB } from './data/calibration.js';
 import { createInitialState, rerollOffer, pickOffer, selectMenuOption } from './engine/beaconLogic.js';
 import { computeDerivedMetrics, evaluateChallengeHazard } from './engine/challengeEngine.js';

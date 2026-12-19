@@ -1,7 +1,6 @@
-/* Missions, Trials & Curses Engine (Updated for Patch 2.2.7 — v4.1) */
+/* Missions, Trials & Curses Engine (Verified Patch 2.2.7 — v4.3) */
 import { MISSIONS } from '../data/missions.js';
 import { addLog, hasMission } from './state.js';
-import { computeDerivedMetrics } from './challengeEngine.js';
 
 export function applyCurses(s, rawCount, isFlatPorphy) {
   if (rawCount <= 0) return 0;
@@ -49,6 +48,7 @@ export function applyCurses(s, rawCount, isFlatPorphy) {
       opalPulls += 1 + 2 * Math.floor(Math.max(0, effP - 100) / 50);
     }
     s.currentPulls += opalPulls;
+    advanceObjective(s, 'GAIN_PULLS', opalPulls);
     if (s._turnExtraLines) {
       s._turnExtraLines.push({ text: '[Opal Offering: Đốt ' + burn + ' Boon -> +' + opalPulls + ' Pulls]', cls: 'good' });
     }
@@ -61,7 +61,8 @@ export function applyCurses(s, rawCount, isFlatPorphy) {
 
 export function cleanseHighestCurses(s, amount) {
   if (!s._turnCursesRemoved) s._turnCursesRemoved = [];
-  let rem = amount;
+  let rem = Math.max(0, Math.floor(amount || 0));
+  let removed = 0;
   while (rem > 0 && s.totalCurses > 0) {
     let bestK = null;
     let bestV = 0;
@@ -73,11 +74,35 @@ export function cleanseHighestCurses(s, amount) {
     s.totalCurses -= 1;
     s._turnCursesRemoved.push({ key: bestK });
     rem--;
+    removed++;
   }
+  return removed;
+}
+
+export function cleanseSpecificCurse(s, key, amount) {
+  if (!s._turnCursesRemoved) s._turnCursesRemoved = [];
+  const avail = s.curseBuckets[key] || 0;
+  const take = Math.min(avail, Math.max(0, Math.floor(amount || 0)));
+  for (let i = 0; i < take; i++) {
+    s.curseBuckets[key] -= 1;
+    s.totalCurses = Math.max(0, s.totalCurses - 1);
+    s._turnCursesRemoved.push({ key: key });
+  }
+  return take;
 }
 
 export function advanceObjective(s, objType, amount) {
   if (amount <= 0) return;
+
+  // Interest Scheme passive: every 2 pulls gained -> +1 Flying Chest on next Yellow (max +15)
+  if (objType === 'GAIN_PULLS' && hasMission(s, 'INTEREST_SCHEME')) {
+    s.interestSchemePullsAcc = (s.interestSchemePullsAcc || 0) + amount;
+    const chestsAdd = Math.floor(s.interestSchemePullsAcc / 2);
+    if (chestsAdd > 0) {
+      s.interestSchemePullsAcc %= 2;
+      s.interestSchemeYellowBonus = Math.min(15, (s.interestSchemeYellowBonus || 0) + chestsAdd);
+    }
+  }
 
   if (s.activeMission) {
     const m = s.activeMission;
@@ -94,7 +119,7 @@ export function advanceObjective(s, objType, amount) {
 
   if (s.activeTrial) {
     const t = s.activeTrial;
-    if (t.objType === objType) {
+    if (t.objType === objType && t.objType !== 'END_CHALS') {
       t.progress = Math.min(t.target, t.progress + amount);
       if (t.progress >= t.target) {
         completeTrial(s, t);
@@ -113,28 +138,16 @@ export function completeMission(s, m) {
 
   const rewards = [];
   if (m.id === 'HIGH_ROLLER') {
-    s.endRerolls += 2;
-    rewards.push('+2 End Reward Rerolls (giữ vĩnh viễn ngay cả khi xóa bằng Dark Gray)');
+    s.endRerolls += 1;
+    rewards.push('+1 End Reward Reroll (giữ vĩnh viễn ngay cả khi xóa bằng Dark Gray)');
   } else if (m.id === 'REDEMPTION') {
     s.endSacrifices += 1;
     rewards.push('+1 End Reward Sacrifice (giữ vĩnh viễn ngay cả khi xóa bằng Dark Gray)');
-  } else if (m.id === 'GOURMAND') {
-    s.choices = Math.min(6, s.choices + 1);
-    rewards.push('+1 Choice Slot vĩnh viễn (' + s.choices + '/6)');
   } else if (m.id === 'REQUIEM') {
     s.requiemRemainingSec = 900;
     rewards.push('Kích hoạt khiên Requiem 15:00 (900s): đóng băng Curse & Scale quái');
   } else {
     rewards.push('Kích hoạt hiệu ứng nội tại: ' + (MISSIONS[m.id] ? MISSIONS[m.id].desc : m.desc));
-  }
-
-  if (hasMission(s, 'SACRIFICIAL_RITUAL')) {
-    const mInfo = computeDerivedMetrics(s);
-    const add = Math.min(mInfo.headroomCap, 2);
-    if (add > 0) {
-      s.remainingChallenges += add;
-      rewards.push('Sacrificial Ritual (2.2.7): +' + add + ' Remaining Challenges');
-    }
   }
 
   s.lastCompletedMissionNotice = {
@@ -157,6 +170,9 @@ export function completeTrial(s, t) {
   } else if (t.id === 'ULTIMATE_SACRIFICE') {
     s.endSacrifices += 2;
     rewards.push('+2 End Sacrifices (Toàn bộ Boon đã hoạt động trở lại)');
+  } else if (t.id === 'IMPERITIA') {
+    s.endSacrifices += 2;
+    rewards.push('+2 End Sacrifices (hết phạt +5 Mana Cost)');
   } else if (t.id === 'ADRENALINE_JUNKIE' || t.id === 'SIDE_HUSTLE') {
     s.endRerolls += 2;
     rewards.push('+2 End Reward Rerolls');
@@ -168,29 +184,20 @@ export function completeTrial(s, t) {
     s.currentPulls += boost;
     rewards.push('+' + boost + ' Pulls (+60%)');
   } else if (t.id === 'LIGHTS_OUT') {
-    const rad = s.curseBuckets.RAD_POWER || 0;
-    const bonusPulls = rad * 3;
-    if (!s._turnCursesRemoved) s._turnCursesRemoved = [];
-    for (let i = 0; i < rad; i++) s._turnCursesRemoved.push({ key: 'RAD_POWER' });
-    s.curseBuckets.RAD_POWER = 0;
-    s.totalCurses = Math.max(0, s.totalCurses - rad);
+    const radP = s.curseBuckets.RAD_POWER || 0;
+    const radC = s.curseBuckets.RAD_CHANCE || 0;
+    const totalRad = radP + radC;
+    const bonusPulls = totalRad * 3;
+    cleanseSpecificCurse(s, 'RAD_POWER', radP);
+    cleanseSpecificCurse(s, 'RAD_CHANCE', radC);
     s.currentPulls += bonusPulls;
-    rewards.push('Tẩy sạch ' + rad + ' Rad Power -> +' + bonusPulls + ' Pulls');
+    rewards.push('Tẩy sạch ' + radP + ' Rad Power + ' + radC + ' Rad Chance -> +' + bonusPulls + ' Pulls');
   } else if (t.id === 'SPREZZATURA') {
     const rr = Math.max(1, Math.floor(s.sprezDelayCounter / 6));
     s.endRerolls += rr;
     rewards.push('+' + rr + ' End Rerolls (2.2.7: 6 chals/RR)');
   } else {
     rewards.push('Kích hoạt hiệu ứng vĩnh viễn: ' + t.desc);
-  }
-
-  if (hasMission(s, 'SACRIFICIAL_RITUAL')) {
-    const mInfo = computeDerivedMetrics(s);
-    const add = Math.min(mInfo.headroomCap, 2);
-    if (add > 0) {
-      s.remainingChallenges += add;
-      rewards.push('Sacrificial Ritual (2.2.7): +' + add + ' Remaining Challenges');
-    }
   }
 
   s.lastCompletedMissionNotice = {

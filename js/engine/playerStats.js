@@ -177,7 +177,7 @@ export function evaluateWarriorStats(s) {
       else if (b.id === 'PERSISTENT_CHAMPION') dynMult = 0.85 + Math.min(0.50, s.challengesCompleted * 0.006);
       else if (b.id === 'HEAVENSENT' && s.hprTrapTriggered) dynMult = -0.50;
 
-      if (hasMission(s, 'OSTINATO') && seenTypes[b.id] > 1) dynMult *= 1.30;
+      if (hasMission(s, 'OSTINATO') && seenTypes[b.id] > 1) dynMult *= 0.50;
 
       const effUnits = units * Math.max(0, dynMult);
       boonHpAdd += spec.hpPer100 * effUnits;

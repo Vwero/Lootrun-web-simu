@@ -1,4 +1,4 @@
-/* RunState Factory & Core Helpers (ES Module — v4.2) */
+/* RunState Factory & Core Helpers (ES Module — v4.3) */
 export const MAX_TOKENS_PER_RUN = 3;
 export const TOKEN_PULLS_BONUS = 10;
 export const TOKEN_REROLL_BONUS = 1;
@@ -30,6 +30,10 @@ export function hasMission(s, id) {
 
 export function hasTrialDone(s, id) {
   return Boolean(s.completedTrials && s.completedTrials.includes(id));
+}
+
+export function effectiveChoices(s) {
+  return clamp((s.choices || 3) + (s.gourmandBonusChoices || 0), 2, 6);
 }
 
 export function maxMissionSlots(s) {
@@ -91,6 +95,7 @@ export function createBaseState(opts) {
 
     timerSec: 300,
     choices: 3,
+    gourmandBonusChoices: 0,
     beaconRerolls: 2,
 
     tokensUsed: 0,
@@ -113,7 +118,17 @@ export function createBaseState(opts) {
     crimsonSkipCount: 0,
 
     monoObscuredColors: {},
+    optimismExcluded: [],
     pendingEquilibriumBonusPct: 0,
+
+    // Live Mission Accumulators (v4.3)
+    trainingArcTimeAcc: 0,
+    trainingArcVioletBonus: 0,
+    backupBeatTimeAcc: 0,
+    radiantHunterPullsAcc: 0,
+    hoarderFlyingChestsAcc: 0,
+    interestSchemePullsAcc: 0,
+    interestSchemeYellowBonus: 0,
 
     lastLock: { hadRed: false, hadGreen: false },
     usedCounts: {},
@@ -129,6 +144,7 @@ export function createBaseState(opts) {
 
     boons: [],
     pendingMenu: null,
+    pendingMenuQueue: [],
 
     freeMissionC4Done: false,
     chalsSinceMissionDone: 0,
