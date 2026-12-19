@@ -1,4 +1,8 @@
-/* RunState Factory & Core Helpers (ES Module — v4.1) */
+/* RunState Factory & Core Helpers (ES Module — v4.2) */
+export const MAX_TOKENS_PER_RUN = 3;
+export const TOKEN_PULLS_BONUS = 10;
+export const TOKEN_REROLL_BONUS = 1;
+
 export const CURSE_LABELS = {
   HEALTH:     { add: '[+25% Enemy Health]',      remove: '[-25% Enemy Health]' },
   DAMAGE:     { add: '[+25% Enemy Damage]',      remove: '[-25% Enemy Damage]' },
@@ -76,6 +80,7 @@ export function createBaseState(opts) {
     patch226: Boolean(o.patch226),
     antiHprTrap: Boolean(o.antiHprTrap),
     debugRevealObscured: Boolean(o.debugRevealObscured),
+    ignoreCampBank: Boolean(o.ignoreCampBank),
 
     challengesCompleted: 0,
     remainingChallenges: 12,
@@ -88,6 +93,8 @@ export function createBaseState(opts) {
     choices: 3,
     beaconRerolls: 2,
 
+    tokensUsed: 0,
+    bankedPullsFromPrevRun: 0,
     currentPulls: 0,
     endRerolls: 0,
     endSacrifices: 0,

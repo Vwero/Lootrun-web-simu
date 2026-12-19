@@ -1,7 +1,8 @@
-/* Challenge Scaling, Duration & Fail Probability Engine (ES Module) */
+/* Challenge Scaling, Duration & Fail Probability Engine (ES Module — v4.2) */
 import { CALIB } from '../data/calibration.js';
 import { clamp, sigmoid, hasTrialDone } from './state.js';
 import { evaluateWarriorStats } from './playerStats.js';
+import { sacrificeRetentionRatio, computeSacrificedPulls } from '../analytics/campBank.js';
 
 export function computeDerivedMetrics(s) {
   const modeObj = CALIB[s.calibMode] || CALIB.elite;
@@ -17,22 +18,27 @@ export function computeDerivedMetrics(s) {
   const drFraction = Math.min(0.70, 0.025 * nDr);
   const radChanceFraction = Math.min(1.00, 0.025 * nRadCh);
 
-  // Mob scaling uses mobScaleLevel (Green PASS does NOT increment it; FAIL DOES increment it!)
   const scaleDepth = Math.max(0, s.mobScaleLevel);
   const mobEhp = (1.0 + campSpec.mob_hp_per_chal * scaleDepth + 0.25 * nHp) / Math.max(0.30, 1.0 - drFraction);
   const mobDmg = 1.0 + campSpec.mob_dmg_per_chal * scaleDepth + 0.25 * nDmg;
 
   const pStats = evaluateWarriorStats(s);
 
+  const allInDone = hasTrialDone(s, 'ALL_IN');
   const baseRerolls = s.chestState
     ? s.chestState.initialEffRerolls
-    : (s.endRerolls + (hasTrialDone(s, 'ALL_IN') ? s.endSacrifices * 3 : 0));
+    : (s.endRerolls + (allInDone ? s.endSacrifices * 3 : 0));
   const baseSac = s.chestState
     ? s.chestState.initialEffSac
-    : (hasTrialDone(s, 'ALL_IN') ? 0 : s.endSacrifices);
+    : (allInDone ? 0 : s.endSacrifices);
   const basePulls = s.chestState ? s.chestState.initialPulls : s.currentPulls;
-  const sacRetain = Math.pow(0.80, baseSac);
-  const effectivePulls = Math.round(basePulls * (1 + baseRerolls) * sacRetain);
+
+  // Exact Wynncraft formula (matches RunState.java):
+  //   Effective Pulls = Pulls * (Effective Rerolls + 1)
+  //   Sacrifice Retention = S / (S + 1)  (1 Sac = 50%, 2 = 66.7%, 3 = 75%, 4 = 80%, 5 = 83.3%...)
+  const effectivePulls = Math.round(basePulls * (1 + baseRerolls));
+  const sacRatio = sacrificeRetentionRatio(baseSac);
+  const sacrificeBankedPulls = computeSacrificedPulls(basePulls, baseSac);
 
   return {
     headroomCap,
@@ -48,16 +54,12 @@ export function computeDerivedMetrics(s) {
     totalBoonPotencyPct: pStats.totalBoonPotencyPct,
     effRerolls: baseRerolls,
     effSac: baseSac,
-    effectivePulls
+    effectivePulls,
+    sacrificeRetentionRatio: sacRatio,
+    sacrificeBankedPulls
   };
 }
 
-/**
- * Evaluates realistic challenge duration & fail probability using:
- *  - Player's live scaled eHP & Single/Multi-Target DPS @ 12 CPS (Warrior Ascendancy vs Idol)
- *  - Mob EHP / DMG scaling (mobScaleLevel + Curses)
- *  - Joint Radiant Power x Radiant Chance% threat & time stretch
- */
 export function evaluateChallengeHazard(s, taskType) {
   const m = computeDerivedMetrics(s);
   const p = m.playerStats;
@@ -68,7 +70,6 @@ export function evaluateChallengeHazard(s, taskType) {
   const refDps = isCombatAoE ? 750000 : 180000;
   const refEhp = 95000;
 
-  // 1. Duration scaling by Task Type, TTK (mobEHP vs player DPS), Curse HP, Radiant Chance% & Power, and Mobility
   const taskTimeMult = tt === 'Defend' ? 1.12 : (tt === 'Slay' ? 1.06 : (tt === 'Destroy Objective' ? 0.88 : 0.92));
   const dpsRatio = Math.max(0.20, effectiveDps / refDps);
   const ttkFactor = clamp(Math.pow(m.mobEhp / (4.5 * dpsRatio), 0.28), 0.72, 1.95);
@@ -89,12 +90,10 @@ export function evaluateChallengeHazard(s, taskType) {
     };
   }
 
-  // 2. Fail Probability based on Player eHP/DPS vs Mob Difficulty + Joint Radiant Threat
   const taskSens = tt === 'Defend' ? 1.35 : (tt === 'Slay' ? 1.25 : (tt === 'Loot Chests' ? 0.72 : 0.62));
   const taskLogit = tt === 'Defend' ? 0.82 : (tt === 'Slay' ? 0.72 : (tt === 'Destroy Objective' ? -0.45 : 0.0));
   const campLogit = m.campSpec.tier === 'HARD' ? 0.80 : (m.campSpec.tier === 'EASY' ? -0.75 : 0.0);
 
-  // Survival & DPS gaps relative to baseline meta warrior
   const ehpNorm = Math.max(0.25, p.scaledEhp / refEhp);
   const survGap = Math.log(Math.max(0.20, (m.mobDmg * 0.32) / ehpNorm));
   const dpsGap  = Math.log(Math.max(0.20, (m.mobEhp * 0.16) / dpsRatio));

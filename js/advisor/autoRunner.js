@@ -31,7 +31,7 @@ export function runMonteCarlo(opts) {
   const count = Math.max(50, Math.min(2000, opts.count || 300));
   const results = [];
   for (let i = 0; i < count; i++) {
-    const s = createInitialState(opts);
+    const s = createInitialState(Object.assign({}, opts, { ignoreCampBank: true }));
     let guard = 0;
     while (!s.runEnded && guard < 800) {
       autoStep(s);

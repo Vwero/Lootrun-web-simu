@@ -1,12 +1,13 @@
-/* WynnLootrun Tactical Simulator v4.0 — ES Module Entry Point */
+/* WynnLootrun Tactical Simulator v4.2 — ES Module Entry Point */
 import { CALIB } from './data/calibration.js';
 import { createInitialState, rerollOffer, pickOffer, selectMenuOption } from './engine/beaconLogic.js';
 import { computeDerivedMetrics, evaluateChallengeHazard } from './engine/challengeEngine.js';
-import { openEndChest, rerollEndChest, sacrificeEndChest, autoRollEndChest } from './engine/chestEngine.js';
+import { openEndChest, rerollEndChest, sacrificeEndChest, autoRollEndChest, useLootrunToken } from './engine/chestEngine.js';
 import { evaluateOfferAndAdvisor } from './advisor/rerollAdvisor.js';
 import { autoStep } from './advisor/autoRunner.js';
 import { setWeightOverrides } from './advisor/weightEngine.js';
 import { saveRunToArchive, clearSavedRuns } from './analytics/runLogger.js';
+import { clearCampBank } from './analytics/campBank.js';
 import { exportCurrentRunJson, exportCurrentRunCsv, exportAllArchivedRunsJson, downloadText } from './analytics/exportService.js';
 import { buildAiTokenBundle } from './analytics/tokenPacker.js';
 import { renderStatsHeader } from './ui/statsHeader.js';
@@ -19,7 +20,7 @@ import { renderWarriorBreakdown, renderRunLog } from './ui/logPanel.js';
 import { executeMonteCarlo, executeAbBenchmark, drawMcCharts } from './ui/mcLab.js';
 import { renderAnalyticsTab, applyCurrentReinforce, runManualChestTest } from './ui/analyticsTab.js';
 
-let state = createInitialState({ warriorBuild: 'ASCENDANCY', castCps: 12, aoeTargets: 6 });
+let state = createInitialState({ warriorBuild: 'ASCENDANCY', castCps: 12, aoeTargets: 6, initialTokens: 0 });
 let activeTab = 'play';
 let lastMcReport = null;
 
@@ -64,6 +65,13 @@ function refreshOfferHazards() {
   }
 }
 
+function handleUseToken() {
+  safeRun(function() {
+    useLootrunToken(state);
+    renderAll();
+  });
+}
+
 function renderAll() {
   const metrics = computeDerivedMetrics(state);
   const adv = evaluateOfferAndAdvisor(state);
@@ -87,16 +95,13 @@ function renderAll() {
   });
   renderChestPanel(document.getElementById('end-chest-area'), state, {
     onReroll: function() { safeRun(function() { rerollEndChest(state); renderAll(); }); },
-    onSacrifice: function() { safeRun(function() { sacrificeEndChest(state); renderAll(); }); },
+    onSacrifice: function() { safeRun(function() { sacrificeEndChest(state); saveRunToArchive(state); renderAll(); }); },
     onAutoMythic: function() { safeRun(function() { autoRollEndChest(state, true); renderAll(); }); },
-    onBurnAll: function() {
+    onBurnAll: function() { safeRun(function() { autoRollEndChest(state, false); renderAll(); }); },
+    onUseToken: handleUseToken,
+    onNextRunWithBank: function() {
       safeRun(function() {
-        autoRollEndChest(state, false);
-        let g = 0;
-        while (state.chestState && state.chestState.sacrificesLeft > 0 && g < 20) {
-          sacrificeEndChest(state);
-          g++;
-        }
+        state = createInitialState(getSetupOptions());
         renderAll();
       });
     },
@@ -120,7 +125,7 @@ function renderAll() {
       if (state.runEnded) scrollToChest();
     });
   });
-  renderStatusSidebar(document.getElementById('status-sidebar'), state);
+  renderStatusSidebar(document.getElementById('status-sidebar'), state, metrics, handleUseToken);
   renderWarriorBreakdown(document.getElementById('warrior-panel'), state, metrics);
   renderRunLog(document.getElementById('log-box'), document.getElementById('log-count'), state);
 
@@ -134,6 +139,7 @@ function getSetupOptions() {
     warriorBuild: state.warriorBuild,
     castCps: Number(document.getElementById('inp-cps').value) || 12,
     aoeTargets: Number(document.getElementById('inp-targets').value) || 6,
+    initialTokens: Number(document.getElementById('sel-tokens').value) || 0,
     calibMode: state.calibMode,
     advisorMode: state.advisorMode,
     patch226: document.getElementById('chk-p226').checked,
@@ -176,7 +182,6 @@ function switchTab(tab) {
 }
 
 function init() {
-  // Header mode switches
   document.getElementById('btn-bld-asc').onclick = function() { safeRun(function() { setWarriorBuild('ASCENDANCY'); }); };
   document.getElementById('btn-bld-idol').onclick = function() { safeRun(function() { setWarriorBuild('IDOL'); }); };
   document.getElementById('btn-adv-v268').onclick = function() { safeRun(function() { setAdvisorMode('v268'); }); };
@@ -184,12 +189,10 @@ function init() {
   document.getElementById('btn-cal-elite').onclick = function() { safeRun(function() { setCalibMode('elite'); }); };
   document.getElementById('btn-cal-all').onclick = function() { safeRun(function() { setCalibMode('all239'); }); };
 
-  // Tabs
   document.getElementById('tabbtn-play').onclick = function() { safeRun(function() { switchTab('play'); }); };
   document.getElementById('tabbtn-mc').onclick = function() { safeRun(function() { switchTab('mc'); }); };
   document.getElementById('tabbtn-analytics').onclick = function() { safeRun(function() { switchTab('analytics'); }); };
 
-  // Setup controls
   document.getElementById('btn-new-run').onclick = function() {
     safeRun(function() {
       state = createInitialState(getSetupOptions());
@@ -239,7 +242,6 @@ function init() {
   document.getElementById('chk-p226').onchange = function() { state.patch226 = this.checked; safeRun(renderAll); };
   document.getElementById('chk-hpr').onchange = function() { state.antiHprTrap = this.checked; safeRun(renderAll); };
 
-  // Tab 2: Monte Carlo & A/B Lab
   document.getElementById('btn-run-mc').onclick = function() {
     safeRun(function() {
       const opts = getSetupOptions();
@@ -251,11 +253,11 @@ function init() {
     safeRun(function() { executeAbBenchmark(getSetupOptions()); });
   };
 
-  // Tab 3: Export Logs, Reinforce Weight, AI Token Packer & Manual Chest
   document.getElementById('btn-exp-json').onclick = function() { safeRun(function() { saveRunToArchive(state); exportCurrentRunJson(state); renderAnalyticsTab(state); }); };
   document.getElementById('btn-exp-csv').onclick = function() { safeRun(function() { exportCurrentRunCsv(state); }); };
   document.getElementById('btn-exp-all').onclick = function() { safeRun(function() { exportAllArchivedRunsJson(); }); };
   document.getElementById('btn-clear-archive').onclick = function() { safeRun(function() { clearSavedRuns(); renderAnalyticsTab(state); }); };
+  document.getElementById('btn-clear-banks').onclick = function() { safeRun(function() { clearCampBank(); renderAll(); }); };
   document.getElementById('btn-apply-reinforce').onclick = function() {
     safeRun(function() {
       applyCurrentReinforce(state);

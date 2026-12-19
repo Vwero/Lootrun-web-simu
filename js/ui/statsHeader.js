@@ -1,5 +1,5 @@
-/* Wynnbuilder-Style Stats Strip (Displayed ABOVE Beacon Selection) */
-import { formatTime, hasTrialDone } from '../engine/state.js';
+/* Wynnbuilder-Style Stats Strip (Displayed ABOVE Beacon Selection — v4.2) */
+import { MAX_TOKENS_PER_RUN, formatTime, hasTrialDone } from '../engine/state.js';
 import { esc, fmtNum } from './uiHelpers.js';
 
 export function renderStatsHeader(container, s, metrics) {
@@ -15,6 +15,11 @@ export function renderStatsHeader(container, s, metrics) {
   const potencySub = p.boonsDisabled
     ? '<span style="color:#fca5a5">BỊ TẮT (Ultimate Sacrifice)</span>'
     : (s.boons.length + '/30 Boons · Score ' + p.boonScore.toFixed(2) + (s.pendingEquilibriumBonusPct > 0 ? ' · ⚡+' + s.pendingEquilibriumBonusPct + '% Equi' : ''));
+
+  const sacText = hasTrialDone(s, 'ALL_IN')
+    ? ('Sac: 0 (All In→+3RR)')
+    : ('Sac: ' + metrics.effSac + (metrics.effSac > 0 ? ' (' + (metrics.sacrificeRetentionRatio * 100).toFixed(1) + '%)' : ''));
+  const tokenBankNote = '🎟️ ' + (s.tokensUsed || 0) + '/' + MAX_TOKENS_PER_RUN + (s.bankedPullsFromPrevRun > 0 ? (' · 🏦+' + s.bankedPullsFromPrevRun + 'P') : '');
 
   const cards = [
     {
@@ -63,7 +68,7 @@ export function renderStatsHeader(container, s, metrics) {
       cls: 'accent-emerald',
       lbl: 'Pulls → Effective',
       val: s.currentPulls + 'P → ' + metrics.effectivePulls.toLocaleString('en-US'),
-      sub: 'End RR: ' + metrics.effRerolls + ' · Sac: ' + metrics.effSac + (hasTrialDone(s, 'ALL_IN') ? ' (All In)' : '') + ' · Ch: ' + s.choices + '/6'
+      sub: 'RR: ' + metrics.effRerolls + ' · ' + sacText + ' · ' + tokenBankNote
     }
   ];
 

@@ -10,10 +10,24 @@ import {
 } from './state.js';
 import { computeDerivedMetrics, evaluateChallengeHazard, rollTaskType } from './challengeEngine.js';
 import { applyCurses, cleanseHighestCurses, advanceObjective } from './missionTrialEngine.js';
-import { openEndChest } from './chestEngine.js';
+import { openEndChest, useLootrunToken } from './chestEngine.js';
+import { getCampBank } from '../analytics/campBank.js';
 
 export function createInitialState(opts) {
-  const s = createBaseState(opts);
+  const o = opts || {};
+  const s = createBaseState(o);
+  if (!s.ignoreCampBank) {
+    const bank = getCampBank(s.camp);
+    if (bank.bankedPulls > 0) {
+      s.bankedPullsFromPrevRun = bank.bankedPulls;
+      s.currentPulls += bank.bankedPulls;
+      addLog(s, '🏦 Nạp +' + bank.bankedPulls + ' Pulls từ Sacrifice Bank của camp ' + s.camp + ' (bảo toàn nếu dừng trước C4)', 'good');
+    }
+  }
+  const initTokens = clamp(Math.floor(Number(o.initialTokens) || 0), 0, 3);
+  for (let i = 0; i < initTokens; i++) {
+    useLootrunToken(s);
+  }
   s.currentOffer = generateOffer(s);
   return s;
 }

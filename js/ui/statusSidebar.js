@@ -1,15 +1,23 @@
-/* Right Sidebar: TOP = Remain (Red/Orange/Rainbow/Requiem), BOTTOM = Active/Complete Gray & Crimson */
+/* Right Sidebar: TOP = Remain + Token/Bank, BOTTOM = Active/Complete Gray & Crimson (v4.2) */
 import { MISSIONS, formatObjective } from '../data/missions.js';
 import { TRIALS } from '../data/trials.js';
-import { formatTime, hasMission, maxMissionSlots, maxUses, totalTrialsTaken } from '../engine/state.js';
+import { MAX_TOKENS_PER_RUN, formatTime, hasMission, maxMissionSlots, maxUses, totalTrialsTaken } from '../engine/state.js';
+import { getCampBank } from '../analytics/campBank.js';
 import { esc } from './uiHelpers.js';
 
-export function renderStatusSidebar(container, s) {
+export function renderStatusSidebar(container, s, metrics, onUseToken) {
   const monoCols = Object.entries(s.monoObscuredColors || {});
   const monoHtml = monoCols.length > 0
     ? '<div class="remain-row" style="border-color:#6b21a8"><span style="color:#e9d5ff">🎭 Mono Ẩn Màu</span><span class="remain-val" style="font-size:11px;color:#e9d5ff">' +
         monoCols.map(([k, v]) => k + '(' + v + 'ch)').join(', ') + '</span></div>'
     : '';
+
+  const bankEntry = getCampBank(s.camp);
+  const canUseToken = (s.tokensUsed || 0) < MAX_TOKENS_PER_RUN && !(s.chestState && s.chestState.sacrificed);
+  const sacPct = (metrics.sacrificeRetentionRatio * 100).toFixed(1);
+  const sacInfo = metrics.effSac > 0
+    ? (metrics.effSac + 'x (' + metrics.effSac + '/' + (metrics.effSac + 1) + ' = ' + sacPct + '% → +' + metrics.sacrificeBankedPulls + 'P)')
+    : '0 (0%)';
 
   const remainBlock =
     '<div class="panel">' +
@@ -31,6 +39,18 @@ export function renderStatusSidebar(container, s) {
         '<span class="remain-val" style="color:' + (s.requiemRemainingSec > 0 ? '#6ee7b7' : 'var(--muted)') + '">' + (s.requiemRemainingSec > 0 ? formatTime(s.requiemRemainingSec) : 'Tắt') + '</span>' +
       '</div>' +
       monoHtml +
+      '<div style="border-top:1px solid var(--border);margin-top:8px;padding-top:8px">' +
+        '<div class="remain-row" style="border-left:3px solid #2dd4bf">' +
+          '<span style="color:#5eead4">🎟️ Lootrun Token</span>' +
+          '<span class="remain-val" style="color:#5eead4">' + (s.tokensUsed || 0) + ' / ' + MAX_TOKENS_PER_RUN + '</span>' +
+        '</div>' +
+        '<button class="btn btn-emerald" id="btn-sidebar-token" style="width:100%;margin-bottom:6px" ' + (canUseToken ? '' : 'disabled') + '>🎟️ Dùng 1 Token (+1 End RR &amp; +10 Pulls)</button>' +
+        '<div class="remain-row" style="border-left:3px solid #c084fc">' +
+          '<span style="color:#e9d5ff">🩸 Sacrifice Retain</span>' +
+          '<span class="remain-val" style="font-size:11px;color:#e9d5ff">' + sacInfo + '</span>' +
+        '</div>' +
+        '<div style="font-size:10.5px;color:var(--muted);padding:2px 2px 0">🏦 Camp Bank (' + esc(s.camp) + '): <b>' + bankEntry.bankedPulls + 'P</b>' + (s.bankedPullsFromPrevRun > 0 ? ' (đã nạp +' + s.bankedPullsFromPrevRun + 'P vào run này)' : '') + '</div>' +
+      '</div>' +
     '</div>';
 
   let activeGrayHtml = '<div style="font-size:11px;color:var(--muted);margin-bottom:8px">Chưa có Active Gray (Mission đang chạy)</div>';
@@ -94,4 +114,7 @@ export function renderStatusSidebar(container, s) {
     '</div>';
 
   container.innerHTML = remainBlock + grayCrimsonBlock;
+
+  const btnTok = container.querySelector('#btn-sidebar-token');
+  if (btnTok && onUseToken) btnTok.onclick = onUseToken;
 }

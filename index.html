@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>WynnLootrun Tactical Simulator v4.1 — Warrior Ascendancy &amp; Idol (Patch 2.2.7)</title>
+  <title>WynnLootrun Tactical Simulator v4.2 — Warrior Ascendancy &amp; Idol (Patch 2.2.7)</title>
   <link rel="stylesheet" href="./css/tokens.css" />
   <link rel="stylesheet" href="./css/layout.css" />
   <link rel="stylesheet" href="./css/components.css" />
@@ -12,7 +12,7 @@
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <span class="brand-badge">WLR v4.1</span>
+        <span class="brand-badge">WLR v4.2</span>
         <div>
           <h1>WynnLootrun Tactical Simulator</h1>
           <small>Patch 2.2.7 · Modular ES Modules · Warrior Ascendancy &amp; Idol (WynnBuilder Formula) · 49-Run Elite</small>
@@ -72,6 +72,14 @@
           </label>
           <label class="field">AoE Mobs
             <input type="number" id="inp-targets" value="6" min="2" max="15" step="1" style="width:66px" />
+          </label>
+          <label class="field">Tokens (0–3)
+            <select id="sel-tokens" title="Mỗi Token cho +1 End Reroll & +10 Pulls (max 3/run)">
+              <option value="0" selected>0 Token</option>
+              <option value="1">1 Token (+1 RR, +10P)</option>
+              <option value="2">2 Tokens (+2 RR, +20P)</option>
+              <option value="3">3 Tokens (+3 RR, +30P)</option>
+            </select>
           </label>
           <label class="field" style="flex-direction:row;align-items:center;gap:4px;margin-top:12px">
             <input type="checkbox" id="chk-p226" /> DG C15+
@@ -193,6 +201,7 @@
             <label class="field">Pulls <input type="number" id="man-pulls" value="450" min="1" max="5000" style="width:85px" /></label>
             <label class="field">End RR <input type="number" id="man-rr" value="5" min="0" max="30" style="width:70px" /></label>
             <label class="field">Sac <input type="number" id="man-sac" value="1" min="0" max="10" style="width:65px" /></label>
+            <label class="field">Tokens <input type="number" id="man-tokens" value="0" min="0" max="3" style="width:65px" /></label>
             <button id="btn-man-chest" class="btn btn-gold" style="margin-top:12px">🎲 Roll Rương Ngay</button>
           </div>
           <div id="man-chest-out" style="padding:9px;border-radius:7px;background:var(--panel-2);font-size:12px;min-height:60px;color:var(--text)">
@@ -207,10 +216,11 @@
           <div style="display:flex;gap:6px">
             <button id="btn-dl-elite" class="btn btn-emerald">⬇️ sim_model_1000plus.json</button>
             <button id="btn-dl-all" class="btn">⬇️ sim_model_239.json</button>
+            <button id="btn-clear-banks" class="btn">🧹 Xóa Camp Bank</button>
           </div>
         </div>
         <table>
-          <thead><tr><th>Camp</th><th>HP Scale</th><th>DMG Scale</th><th>Camp Time</th><th>Tốc Độ Thực</th><th>Fail/Chall</th></tr></thead>
+          <thead><tr><th>Camp</th><th>HP Scale</th><th>DMG Scale</th><th>Camp Time</th><th>Tốc Độ Thực</th><th>Fail/Chall</th><th>Camp Bank</th></tr></thead>
           <tbody id="camp-table-body"></tbody>
         </table>
       </div>
