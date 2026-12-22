@@ -1,4 +1,4 @@
-/* WynnLootrun Tactical Simulator v4.4 — ES Module Entry Point */
+/* WynnLootrun Tactical Simulator v4.7 — ES Module Entry Point */
 import { CALIB } from './data/calibration.js';
 import { createInitialState, rerollOffer, pickOffer, selectMenuOption } from './engine/beaconLogic.js';
 import { computeDerivedMetrics, evaluateChallengeHazard } from './engine/challengeEngine.js';
@@ -144,7 +144,8 @@ function getSetupOptions() {
     advisorMode: state.advisorMode,
     patch226: document.getElementById('chk-p226').checked,
     antiHprTrap: document.getElementById('chk-hpr').checked,
-    debugRevealObscured: document.getElementById('chk-reveal').checked
+    debugRevealObscured: document.getElementById('chk-reveal').checked,
+    shinyHunt: document.getElementById('chk-shiny').checked
   };
 }
 
@@ -241,6 +242,7 @@ function init() {
   document.getElementById('chk-reveal').onchange = function() { state.debugRevealObscured = this.checked; safeRun(renderAll); };
   document.getElementById('chk-p226').onchange = function() { state.patch226 = this.checked; safeRun(renderAll); };
   document.getElementById('chk-hpr').onchange = function() { state.antiHprTrap = this.checked; safeRun(renderAll); };
+  document.getElementById('chk-shiny').onchange = function() { state.shinyHunt = this.checked; safeRun(renderAll); };
 
   document.getElementById('btn-run-mc').onclick = function() {
     safeRun(function() {

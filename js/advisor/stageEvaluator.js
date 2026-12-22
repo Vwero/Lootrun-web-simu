@@ -1,5 +1,5 @@
 /* Full Stage-Aware & Risk-Adaptive Lifecycle Evaluator (Port of RunStageEvaluator.java — v4.4) */
-import { effectiveChoices, hasMission, hasTrialDone, maxMissionSlots, maxUses, totalTrialsTaken } from '../engine/state.js';
+import { effectiveChoices, hasMission, hasTrialDone, isTemporalSpurActive, maxMissionSlots, maxUses, totalTrialsTaken } from '../engine/state.js';
 import { computeDerivedMetrics, evaluateChallengeHazard } from '../engine/challengeEngine.js';
 
 const EARLY_RUSH_MISSIONS = new Set([
@@ -121,7 +121,7 @@ export function evaluateStage(s) {
   }
   if (hasMission(s, 'CHRONOKINESIS') && s.timerSec > 0 && s.timerSec < 480) timerRunwayRisk += 5;
   if (s.activeTrial && s.activeTrial.id === 'TREASURY_BILL' && s.timerSec > 0 && s.timerSec < 540) timerRunwayRisk += 4;
-  if (hasMission(s, 'TEMPORAL_SPUR') && s.redRemaining >= 2 && s.timerSec > 0) {
+  if (isTemporalSpurActive(s) && s.redRemaining >= 2 && s.timerSec > 0) {
     const burn = s.redRemaining * 165;
     if (s.timerSec < burn + 60) timerRunwayRisk += 16;
     else if (s.timerSec < burn + 180) timerRunwayRisk += 8;

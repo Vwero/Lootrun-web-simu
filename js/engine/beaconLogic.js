@@ -1,11 +1,11 @@
-/* Beacon Offer Generator, Spawn Gates & Core Challenge Loop (ES Module — v4.4) */
+/* Beacon Offer Generator, Spawn Gates & Core Challenge Loop (ES Module — v4.7) */
 import { CALIB } from '../data/calibration.js';
 import { BEACONS } from '../data/beacons.js';
 import { MISSIONS, formatObjective, rollMissionTarget } from '../data/missions.js';
 import { TRIALS } from '../data/trials.js';
 import { BOONS } from '../data/boons.js';
 import {
-  clamp, hasMission, hasTrialDone, effectiveChoices, maxMissionSlots, maxUses,
+  clamp, hasMission, hasTrialDone, isSideHustleActive, effectiveChoices, maxMissionSlots, maxUses,
   totalTrialsTaken, addLog, createBaseState
 } from './state.js';
 import { computeDerivedMetrics, evaluateChallengeHazard, rollTaskType } from './challengeEngine.js';
@@ -102,9 +102,13 @@ export function generateOffer(s) {
   }
   if (c < 10) {
     baseWeights.VIOLET = 0; baseWeights.RAINBOW = 0;
-  } else {
-    const pity = Math.min(0.06, Math.max(0, c - 10) * 0.0025);
+  } else if (s.rainbowRemaining <= 0) {
+    // v4.7 fix: Rainbow pity ONLY accumulates when Rainbow is NOT currently active!
+    const pity = Math.min(0.035, Math.max(0, c - 10) * 0.0015);
     baseWeights.RAINBOW = (baseWeights.RAINBOW || 0.01) + pity;
+  } else {
+    // While Rainbow is already active, keep natural low slot weight (~0.8%)
+    baseWeights.RAINBOW = Math.min(baseWeights.RAINBOW || 0.008, 0.008);
   }
   const curHeadroom = Math.max(0, (s.maxBaseChallenges - s.failedChallenges) - (s.challengesCompleted + s.remainingChallenges));
   if ((s.usedCounts.WHITE || 0) >= maxUses(s, 'WHITE') || curHeadroom <= 0) {
@@ -462,14 +466,38 @@ function openFlyingChests(s, count, sourceLabel) {
   s.chestsOpenedTotal += count;
   advanceObjective(s, 'OPEN_CHESTS', count);
 
-  const pullsFromChests = hasMission(s, 'JESTERS_TRICK') ? count * 2 : count;
-  s.currentPulls += pullsFromChests;
-  advanceObjective(s, 'GAIN_PULLS', pullsFromChests);
+  // v4.7: Flying Chests NEVER grant End Reward Pulls on their own!
+  // They drop random loot items scaled by Loot Quality / Loot Bonus (Looter & Serendipity boons).
+  const orphMult = hasMission(s, 'ORPHIONS_GRACE') ? 1.5 : 1.0;
+  let lootUnits = 0;
+  for (const b of (s.boons || [])) {
+    if (b.group === 'LOOT') lootUnits += Math.min(1000, b.potencyPct * orphMult) / 100.0;
+  }
+  const lootMult = 1.0 + Math.min(2.5, lootUnits * 0.22);
+  let itemsDropped = 0;
+  for (let i = 0; i < count; i++) {
+    itemsDropped += Math.max(1, Math.round((2 + Math.random() * 2.5) * lootMult));
+  }
+  s.flyingChestItemsFound = (s.flyingChestItemsFound || 0) + itemsDropped;
+
+  // ONLY Jester's Trick converts Flying Chests into End Reward Pulls (~40% per chest => ~1 proc every 2-3 chests)
+  let jesterPulls = 0;
+  if (hasMission(s, 'JESTERS_TRICK')) {
+    for (let i = 0; i < count; i++) {
+      if (Math.random() < 0.40) jesterPulls += 1;
+    }
+    if (jesterPulls > 0) {
+      s.jesterProcsTotal = (s.jesterProcsTotal || 0) + jesterPulls;
+      s.currentPulls += jesterPulls;
+      advanceObjective(s, 'GAIN_PULLS', jesterPulls);
+    }
+  }
 
   const tag = sourceLabel ? (sourceLabel + ': ') : '';
+  const jesterNote = jesterPulls > 0 ? (' · 🃏 Jester +' + jesterPulls + ' Pull') : '';
   s._turnExtraLines.push({
-    text: '[' + tag + '+' + count + ' Flying Chest' + (count > 1 ? 's' : '') + ' -> +' + pullsFromChests + ' Pulls]',
-    cls: 'gold'
+    text: '[' + tag + '+' + count + ' Flying Chest' + (count > 1 ? 's' : '') + ' -> ' + itemsDropped + ' đồ (LQ/LB ×' + lootMult.toFixed(1) + ')' + jesterNote + ']',
+    cls: jesterPulls > 0 ? 'good' : 'gold'
   });
 
   // CLEANSING GREED: 1 random/highest Curse cleansed per Flying Chest opened
@@ -782,10 +810,20 @@ export function pickOffer(s, offerIndex, advisorMeta) {
     }
 
     let basePulls = Math.random() < CALIB.economy.prob2BasePulls ? 2 : 1;
-    if (hasMission(s, 'KNIFE_EDGE') && remBefore <= 7) basePulls += Math.max(0, 7 - (remBefore - 1));
-    if (hasMission(s, 'THRILL_SEEKER') && beaconId !== 'GREEN') {
+    if (hasMission(s, 'KNIFE_EDGE') && remBefore <= 7) {
+      const keAdd = Math.max(0, 7 - (remBefore - 1));
+      if (keAdd > 0) {
+        basePulls += keAdd;
+        s._turnExtraLines.push({ text: '[Knife Edge (Rem ' + remBefore + '): +' + keAdd + ' Pulls]', cls: 'good' });
+      }
+    }
+    if (beaconId !== 'GREEN') {
       s.greenStreakFreeChals += 1;
-      basePulls += Math.min(4, 1 + Math.floor(s.greenStreakFreeChals / 6));
+      if (hasMission(s, 'THRILL_SEEKER') && (beaconId === 'RED' || wasRedTask)) {
+        const tsAdd = Math.min(4, 1 + Math.floor((s.greenStreakFreeChals - 1) / 6));
+        basePulls += tsAdd;
+        s._turnExtraLines.push({ text: '[Thrill Seeker (Red · Streak ' + s.greenStreakFreeChals + '): +' + tsAdd + ' Pulls]', cls: 'good' });
+      }
     }
 
     const virtMobs = 14 + Math.floor(Math.random() * 14);
@@ -835,28 +873,42 @@ export function pickOffer(s, offerIndex, advisorMeta) {
       openFlyingChests(s, 2, 'Materialism');
     }
 
-    // TEMPORAL SPUR: Drain -120s AFTER campGain + roll random reward (1-2 Flying Chests / +3 Pulls / +1 Challenge)
-    if (hasMission(s, 'TEMPORAL_SPUR')) {
-      s.timerSec = Math.max(0, s.timerSec - 120);
-      s._turnExtraLines.push({ text: '[-120 seconds (Temporal Spur)]', cls: 'fail' });
-      const roll = Math.random();
-      if (roll < 1 / 3) {
-        const fc = 1 + Math.floor(Math.random() * 2);
-        openFlyingChests(s, fc, 'Temporal Spur');
-      } else if (roll < 2 / 3) {
-        s.currentPulls += 3;
-        advanceObjective(s, 'GAIN_PULLS', 3);
-        s._turnExtraLines.push({ text: '[Temporal Spur thưởng: +3 Pulls]', cls: 'good' });
-      } else {
+    // TEMPORAL SPUR (v4.7): Disabled while Side Hustle is active; otherwise procs when remBefore !== 1 && timerSec > 120
+    let spurDrainedSec = 0;
+    if (hasMission(s, 'TEMPORAL_SPUR') && remBefore !== 1) {
+      if (isSideHustleActive(s)) {
+        s._turnExtraLines.push({ text: '[Temporal Spur bị vô hiệu hóa: Side Hustle đang active]', cls: 'gold' });
+      } else if (s.timerSec > 120) {
+        s.timerSec -= 120;
+        spurDrainedSec = 120;
+        s._turnExtraLines.push({ text: '[-120 seconds (Temporal Spur)]', cls: 'fail' });
         const hc = computeDerivedMetrics(s).headroomCap;
         if (hc > 0) {
-          s.remainingChallenges += 1;
-          s._turnExtraLines.push({ text: '[Temporal Spur thưởng: +1 Challenge]', cls: 'good' });
+          const roll = Math.random();
+          if (roll < 1 / 3) {
+            const fc = 1 + Math.floor(Math.random() * 2);
+            openFlyingChests(s, fc, 'Temporal Spur');
+          } else if (roll < 2 / 3) {
+            s.currentPulls += 3;
+            advanceObjective(s, 'GAIN_PULLS', 3);
+            s._turnExtraLines.push({ text: '[Temporal Spur thưởng: +3 Pulls]', cls: 'good' });
+          } else {
+            s.remainingChallenges += 1;
+            s._turnExtraLines.push({ text: '[Temporal Spur thưởng: +1 Challenge]', cls: 'good' });
+          }
         } else {
-          s.currentPulls += 3;
-          advanceObjective(s, 'GAIN_PULLS', 3);
-          s._turnExtraLines.push({ text: '[Temporal Spur thưởng (Cap C100): +3 Pulls]', cls: 'good' });
+          // At C100 cap: fair 50% / 50% split between 1-2 Flying Chests and +3 Pulls
+          if (Math.random() < 0.5) {
+            const fc = 1 + Math.floor(Math.random() * 2);
+            openFlyingChests(s, fc, 'Temporal Spur (C100)');
+          } else {
+            s.currentPulls += 3;
+            advanceObjective(s, 'GAIN_PULLS', 3);
+            s._turnExtraLines.push({ text: '[Temporal Spur thưởng (C100): +3 Pulls]', cls: 'good' });
+          }
         }
+      } else {
+        s._turnExtraLines.push({ text: '[Temporal Spur bỏ qua: Timer <= 120s]', cls: 'gold' });
       }
     }
 
@@ -915,10 +967,11 @@ export function pickOffer(s, offerIndex, advisorMeta) {
     if (s.activeMission === null && s.freeMissionC4Done) s.chalsSinceMissionDone += 1;
 
     const greenTag = beaconId === 'GREEN' ? ' · 🛡️ Green không scale quái!' : '';
+    const spurTag = spurDrainedSec > 0 ? (' (-' + spurDrainedSec + 's Spur)') : '';
     const obsNote = offer.obscured ? ' [Giải mã: ' + BEACONS[beaconId].name + ' T' + (tier + 1) + ']' : '';
     addLog(
       s,
-      'C' + s.challengesCompleted + ' ' + BEACONS[beaconId].name + ' (' + taskType + ') — PASS · -' + timeSpent + 's · +' + basePulls + 'P · ⚔️' + virtMobs + ' (✨' + radMobs + ')' + greenTag + obsNote,
+      'C' + s.challengesCompleted + ' ' + BEACONS[beaconId].name + ' (' + taskType + ') — PASS · -' + timeSpent + 's' + spurTag + ' · +' + basePulls + 'P · ⚔️' + virtMobs + ' (✨' + radMobs + ')' + greenTag + obsNote,
       beaconId === 'GREEN' ? 'good' : ''
     );
   }

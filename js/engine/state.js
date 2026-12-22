@@ -1,4 +1,4 @@
-/* RunState Factory & Core Helpers (ES Module — v4.4) */
+/* RunState Factory & Core Helpers (ES Module — v4.7) */
 export const MAX_TOKENS_PER_RUN = 3;
 export const TOKEN_PULLS_BONUS = 10;
 export const TOKEN_REROLL_BONUS = 1;
@@ -26,6 +26,14 @@ export function hasMission(s, id) {
     (s.completedMissions && s.completedMissions.includes(id)) ||
     (s.activeMission && s.activeMission.id === id && id === 'KINGS_COURT')
   );
+}
+
+export function isSideHustleActive(s) {
+  return Boolean(s && s.activeTrial && s.activeTrial.id === 'SIDE_HUSTLE');
+}
+
+export function isTemporalSpurActive(s) {
+  return Boolean(s && hasMission(s, 'TEMPORAL_SPUR') && !isSideHustleActive(s));
 }
 
 export function hasTrialDone(s, id) {
@@ -83,6 +91,7 @@ export function createBaseState(opts) {
     advisorMode: o.advisorMode || 'v268',
     patch226: Boolean(o.patch226),
     antiHprTrap: Boolean(o.antiHprTrap),
+    shinyHunt: Boolean(o.shinyHunt),
     debugRevealObscured: Boolean(o.debugRevealObscured),
     ignoreCampBank: Boolean(o.ignoreCampBank),
 
@@ -121,7 +130,7 @@ export function createBaseState(opts) {
     optimismExcluded: [],
     pendingEquilibriumBonusPct: 0,
 
-    // Live Mission Accumulators (v4.4)
+    // Live Mission Accumulators (v4.7)
     trainingArcTimeAcc: 0,
     trainingArcVioletBonus: 0,
     backupBeatTimeAcc: 0,
@@ -158,6 +167,8 @@ export function createBaseState(opts) {
     treasuryTickSec: 0,
     greenStreakFreeChals: 0,
     chestsOpenedTotal: 0,
+    flyingChestItemsFound: 0,
+    jesterProcsTotal: 0,
     radiantMobsKilledTotal: 0,
     hprTrapTriggered: false,
 

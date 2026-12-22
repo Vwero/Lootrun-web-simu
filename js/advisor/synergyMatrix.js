@@ -1,5 +1,5 @@
-/* Strategic Synergy Matrix with Normal-Cap (±60) vs Emergency Override Bypass (Port of SynergyMatrix.java — v4.4) */
-import { effectiveChoices, hasMission, hasTrialDone, maxMissionSlots, maxUses, totalTrialsTaken } from '../engine/state.js';
+/* Strategic Synergy Matrix with Normal-Cap (±60) vs Emergency Override Bypass (Port of SynergyMatrix.java — v4.7) */
+import { effectiveChoices, hasMission, hasTrialDone, isSideHustleActive, isTemporalSpurActive, maxMissionSlots, maxUses, totalTrialsTaken } from '../engine/state.js';
 import { computeDerivedMetrics } from '../engine/challengeEngine.js';
 import { DEFAULT_WEIGHTS, clampModifier, isFrumaCamp, isHighChestCamp } from './weightsConfig.js';
 
@@ -377,7 +377,7 @@ export function evaluateBeaconSynergy(beaconId, tier, offerVibrant, s, wCfg) {
         acc.addNormal('Post-White Remaining Timer Support', rem <= 6 ? w.deltaLight : w.deltaTiny);
         acc.tags.push('POST-WHITE TIME');
       }
-      if (!greenEmergency && hasMission(s, 'TEMPORAL_SPUR') && s.redRemaining >= 2 && s.timerSec > 0) {
+      if (!greenEmergency && isTemporalSpurActive(s) && s.redRemaining >= 2 && s.timerSec > 0) {
         const burnSec = s.redRemaining * 165;
         if (s.timerSec < burnSec + 60) {
           acc.addNormal('Temporal Spur + Red High Timer Burn Refill', w.deltaStrong);
@@ -616,143 +616,490 @@ export function evaluateMissionSynergy(missionId, s, wCfg) {
   const w = wCfg || DEFAULT_WEIGHTS;
   const m = computeDerivedMetrics(s);
   const acc = createAccumulator();
+  const c = Math.max(0, s.challengesCompleted || 0);
+  const rem = Math.max(0, s.remainingChallenges || 0);
+  const choices = effectiveChoices(s);
   const manyCurses = s.totalCurses >= 18;
+  const manyBoons = s.boons.length >= 6 || m.totalBoonPotencyPct >= 1200;
   const isFlying = s.goal === 'FLYING_CHEST';
+  const hasSacRit = hasMission(s, 'SACRIFICIAL_RITUAL');
+  const hasAllIn = hasTrialDone(s, 'ALL_IN') || (s.activeTrial && s.activeTrial.id === 'ALL_IN');
+  const chronoActive = Boolean(s.activeTrial && s.activeTrial.id === 'CHRONOTRIGGER');
+  const chronoDone = hasTrialDone(s, 'CHRONOTRIGGER');
+  const hasChrono = chronoActive || chronoDone;
+  const hasDyingLight = hasTrialDone(s, 'DYING_LIGHT') || (s.activeTrial && s.activeTrial.id === 'DYING_LIGHT');
+  const hasLightsOut = hasTrialDone(s, 'LIGHTS_OUT') || (s.activeTrial && s.activeTrial.id === 'LIGHTS_OUT');
+  const hasSideHustle = hasTrialDone(s, 'SIDE_HUSTLE') || (s.activeTrial && s.activeTrial.id === 'SIDE_HUSTLE');
+  const hasHubris = s.activeTrial && s.activeTrial.id === 'HUBRIS';
+  const tokensUsed = Math.max(0, s.tokensUsed || 0);
+  const effSac = metricsEffSac(s, m);
+  const shinyHunt = Boolean(s.shinyHunt);
 
   switch (missionId) {
+    case 'PORPHYROPHOBIA':
+      if (hasMission(s, 'ROUTE_INDIGO')) acc.addNormal('Porphy + Route Indigo Synergy', w.deltaMedium);
+      if (hasAnyCurseClear(s)) { acc.addNormal('Curse Cleanse Mitigation Support', w.deltaMedium); acc.tags.push('PORPHY SAFE ENGINE'); }
+      if (hasMission(s, 'EXORCIST')) acc.addNormal('Exorcist Violet Cleanse Bonus', w.deltaLight);
+      if (hasMission(s, 'EQUILIBRIUM')) { acc.addNormal('Combo: Porphy + Equilibrium', w.deltaStrong); acc.tags.push('COMBO: PORPHY + EQUI'); }
+      if (hasMission(s, 'OPAL_OFFERING')) acc.addNormal('Competing Focus with Opal Offering', -w.deltaMedium);
+      break;
+    case 'EQUILIBRIUM':
+      if (hasMission(s, 'PORPHYROPHOBIA')) { acc.addNormal('Combo: Porphy + Equilibrium', w.deltaStrong); acc.tags.push('COMBO: PORPHY + EQUI'); }
+      if (hasMission(s, 'ROUTE_INDIGO')) acc.addNormal('Route Indigo Blue Potency Synergy', w.deltaLight);
+      if (s.activeTrial && s.activeTrial.id === 'DYING_LIGHT') acc.addNormal('Accelerates Dying Light Potency', w.deltaMedium);
+      break;
+    case 'INNER_PEACE':
+      if (hasMission(s, 'PORPHYROPHOBIA')) { acc.addNormal('Combo: Porphy + Inner Peace Cleanse', 18.0); acc.tags.push('COMBO: PORPHY + CLEANSE'); }
+      if (hasMission(s, 'ROUTE_INDIGO')) acc.addNormal('Protects Route Indigo Curse Scaling', w.deltaStrong);
+      if (manyCurses) acc.addNormal('High Curse Count Relief', w.deltaMedium);
+      if (hasAllIn || hasLightsOut) { acc.addNormal('All In / Lights Out Radiant Synergy', w.deltaMedium); acc.tags.push('SYNERGY: TRIAL CURSE'); }
+      break;
+    case 'EXORCIST':
+      if (hasMission(s, 'PORPHYROPHOBIA')) { acc.addNormal('Combo: Porphy + Exorcist Cleanse', w.deltaStrong); acc.tags.push('COMBO: PORPHY + EXORCIST'); }
+      if (hasMission(s, 'ROUTE_INDIGO')) acc.addNormal('Route Indigo Curse Cleanse Synergy', w.deltaStrong);
+      if (hasMission(s, 'TRAINING_ARC')) { acc.addNormal('Combo: Training Arc + Exorcist Violet Loop', 22.0); acc.tags.push('COMBO: VIOLET LOOP'); }
+      if (manyCurses) acc.addNormal('High Curse Cleanse Demand', w.deltaMedium);
+      break;
+    case 'BALANCING_ACT':
+      acc.addNormal('Steady Curse Cleanse Protection', w.deltaMedium);
+      if (hasMission(s, 'PORPHYROPHOBIA')) { acc.addNormal('Combo: Porphy + Balancing Act Cleanse', 20.0); acc.tags.push('COMBO: PORPHY + CLEANSE'); }
+      else if (manyCurses) acc.addNormal('High Curse Mitigation', w.deltaLight);
+      break;
+    case 'RADIANT_HUNTER':
+      if (rem + m.headroomCap >= 30) acc.addNormal('Sufficient Runway Pull Scaling', w.deltaMedium);
+      if (manyCurses || (s.curseBuckets.RAD_CHANCE || 0) >= 4) acc.addNormal('Radiant Chance Pull & Cleanse Support', w.deltaLight);
+      if (hasLightsOut) { acc.addNormal('Lights Out Radiant Mob Synergy', w.deltaMedium); acc.tags.push('LIGHTS OUT + RAD HUNT'); }
+      break;
+    case 'ORPHIONS_GRACE': {
+      const potBonus = (m.totalBoonPotencyPct / 400.0) * 2.5;
+      if (s.boons.length > 0 || potBonus > 0) {
+        acc.addNormal('Active Boon Potency Scaling', Math.min(w.deltaModerateStrong, Math.max(w.deltaLight, potBonus)));
+        acc.tags.push('BOON POTENCY SCALE');
+      }
+      if (hasMission(s, 'OPAL_OFFERING')) {
+        acc.addNormal("Combo: Opal + Orphion's Grace (+50% Fuel)", 24.0);
+        acc.tags.push('COMBO: OPAL POTENCY');
+      }
+      if (manyCurses) acc.addNormal('High Curse Survival Support', w.deltaLight);
+      break;
+    }
+    case 'BELEZA_PURA':
+      if (hasMission(s, 'OPAL_OFFERING')) { acc.addNormal('Combo: Opal + Beleza Pura', 16.0); acc.tags.push('COMBO: OPAL SUPPORT'); }
+      if (hasMission(s, 'PORPHYROPHOBIA')) acc.addNormal('Porphy Aqua Tier Synergy', w.deltaMedium);
+      if (choices >= 5) acc.addNormal('High Choice Aqua Offer Frequency', w.deltaMedium);
+      break;
     case 'SACRIFICIAL_RITUAL':
       if (m.headroomCap === 0) {
-        acc.addNormal('Challenge Cap Reached', -w.deltaStrong);
+        acc.addNormal('Challenge Cap Reached Pull Drain Risk', -w.deltaStrong);
         acc.warnings.push('Cap reached — wasted slot');
-      } else if (s.goal !== 'FLYING_CHEST') {
-        acc.addNormal('Strong Runway Extension Engine', w.sacrificialRitualNonChestBonus);
-        acc.tags.push('RUNWAY ENGINE');
+      } else {
+        if (m.headroomCap <= 12) acc.addNormal('Nearly at Challenge Cap Limited Upside', -w.deltaMedium);
+        if (!isFlying) { acc.addNormal('Long Run Extension & Dark Gray Exit', w.sacrificialRitualNonChestBonus); acc.tags.push('RUNWAY ENGINE'); }
+        if (hasMission(s, 'OPAL_OFFERING')) { acc.addNormal('Combo: Opal + Sacrificial Ritual Runway', 14.0); acc.tags.push('COMBO: OPAL SUPPORT'); }
+        if (hasChrono && s.timerSec >= 360) {
+          const scB = s.timerSec >= w.sacrificialChronoMinTimerSec ? w.sacrificialChronoSynergyBonus : Math.round(w.sacrificialChronoSynergyBonus * 0.35);
+          acc.addNormal('Combo: Sacrificial Ritual + Chronotrigger', scB);
+          acc.tags.push('COMBO: SACRIT + CHRONO');
+        }
       }
       break;
     case 'CLEANSING_GREED':
-      if (hasMission(s, 'MATERIALISM') || hasMission(s, 'HOARDER')) {
-        acc.addNormal('Flying Chest Cleanse Combo', w.deltaMedium);
-        acc.tags.push('CHEST + CLEANSE');
-      } else if (!isFlying) {
-        acc.addNormal('Missing Chest Support', -w.deltaLight);
+      if (hasMission(s, 'INTEREST_SCHEME')) acc.addNormal('Interest Scheme Chest Scaling', w.deltaTiny);
+      if (manyCurses) acc.addNormal('High Curse Cleanse Need', w.deltaLight);
+      if (isFlying) acc.addNormal('Flying Chest Goal Synergy', w.deltaLight);
+      if (hasMission(s, 'MATERIALISM')) { acc.addNormal('Combo: Cleansing Greed + Materialism', w.deltaMedium); acc.tags.push('COMBO: GREED + MAT'); }
+      if (hasMission(s, 'HOARDER')) { acc.addNormal('Combo: Cleansing Greed + Hoarder', w.deltaMedium); acc.tags.push('COMBO: GREED + HOARDER'); }
+      if (!isFlying && !hasMission(s, 'MATERIALISM') && !hasMission(s, 'HOARDER')) {
+        acc.addNormal('Missing Flying Chest Support', -w.deltaLight);
+        acc.warnings.push('Needs Materialism / Hoarder / Chest goal');
       }
       break;
     case 'MATERIALISM':
-    case 'HOARDER':
+      if (isFlying) acc.addNormal('Flying Chest Goal Synergy', w.deltaLight);
       if (hasMission(s, 'CLEANSING_GREED')) {
-        acc.addNormal('Cleansing Greed Synergy', w.deltaMedium + (manyCurses ? w.deltaLight : 0));
-        acc.tags.push('SYNERGY: CHEST CLEANSE');
-      } else if (!isFlying) {
-        acc.addNormal('Weak Outside Chest Combo', -w.deltaLight);
+        acc.addNormal('Combo: Materialism + Cleansing Greed', w.deltaMedium + (manyCurses ? w.deltaModerateStrong : 0));
+        acc.tags.push('COMBO: MAT + GREED');
+      } else if (hasMission(s, 'JESTERS_TRICK')) {
+        acc.addNormal("Combo: Materialism + Jester's Trick (~0.8P/ch)", w.deltaMedium);
+        acc.tags.push('COMBO: MAT + JESTER');
+      } else if (!isFlying && !hasSideHustle) {
+        acc.addNormal('Low EV Without Cleansing Greed / Jester', -w.deltaLight);
       }
       break;
+    case 'HOARDER':
+      if (isFlying) acc.addNormal('Flying Chest Goal Synergy', w.deltaMedium);
+      if (hasMission(s, 'CLEANSING_GREED')) {
+        acc.addNormal('Combo: Hoarder + Cleansing Greed', w.deltaMedium + (manyCurses ? w.deltaModerateStrong : 0));
+        acc.tags.push('COMBO: HOARDER + GREED');
+      } else if (!isFlying) {
+        acc.addNormal('Weak Outside Flying Chest Engine', -w.deltaMedium);
+      }
+      break;
+    case 'JESTERS_TRICK':
+      if (isFlying) acc.addNormal('Flying Chest Goal Synergy', w.deltaLight);
+      if (hasMission(s, 'INTEREST_SCHEME')) {
+        acc.addNormal("Combo: Interest Scheme + Jester's Trick", 22.0);
+        acc.tags.push("COMBO: JESTER'S SCHEME");
+      } else if (hasMission(s, 'MATERIALISM')) {
+        acc.addNormal("Combo: Materialism + Jester's Trick", 16.0);
+        acc.tags.push('COMBO: MAT + JESTER');
+      }
+      break;
+    case 'INTEREST_SCHEME':
+      if (hasMission(s, 'CLEANSING_GREED')) acc.addNormal('Interest + Cleansing Greed Synergy', manyCurses ? w.deltaLight : w.deltaTiny);
+      if (isFlying) acc.addNormal('Flying Chest Goal Synergy', w.deltaLight);
+      if (hasMission(s, 'JESTERS_TRICK')) {
+        acc.addNormal("Combo: Jester's Trick + Interest Scheme", 22.0);
+        acc.tags.push("COMBO: JESTER'S SCHEME");
+      }
+      break;
+    case 'OPAL_OFFERING':
+      if (manyBoons) { acc.addNormal('Large Boon Fuel Pool', w.deltaStrong); acc.tags.push('OPAL BOON FUEL'); }
+      if (hasMission(s, 'ORPHIONS_GRACE')) { acc.addNormal("Combo: Orphion's Grace + Opal Offering", 20.0); acc.tags.push('COMBO: OPAL POTENCY'); }
+      if (hasMission(s, 'BELEZA_PURA')) { acc.addNormal('Combo: Beleza Pura + Opal Offering', 14.0); acc.tags.push('COMBO: OPAL SUPPORT'); }
+      if (hasMission(s, 'ROUTE_INDIGO')) { acc.addNormal('Conflict: Route Indigo', -w.deltaExtreme); acc.warnings.push('AVOID: Conflicts with Indigo'); }
+      if (hasMission(s, 'OSTINATO')) { acc.addNormal('Conflict: Ostinato', -w.deltaStrong); acc.warnings.push('AVOID: Ostinato cuts Opal pulls'); }
+      if (hasMission(s, 'PORPHYROPHOBIA')) acc.addNormal('Competing Beacon Focus with Porphy', -w.deltaMedium);
+      if (s.activeTrial && s.activeTrial.id === 'DYING_LIGHT') acc.addNormal('Conflict with Active Dying Light', -w.deltaStrong);
+      break;
+    case 'ROUTE_INDIGO':
+      if (hasMission(s, 'OPAL_OFFERING')) { acc.addNormal('Conflict: Opal Offering', -w.deltaExtreme); acc.warnings.push('AVOID: Destroys Opal Boons'); }
+      else {
+        if (hasAnyCurseClear(s)) acc.addNormal('Curse Cleanse Safety Foundation', w.deltaStrong);
+        else if (s.boons.length < w.routeIndigoMinCombatBoons) {
+          acc.addNormal('Low Curse Safety Penalty', w.routeIndigoUnsafePenalty);
+          acc.warnings.push('Unsafe obscured Blue/Purple without cleanse');
+        }
+        if (hasMission(s, 'PORPHYROPHOBIA')) acc.addNormal('Route Indigo + Porphy Synergy', w.deltaMedium);
+        if (hasMission(s, 'EQUILIBRIUM')) acc.addNormal('Route Indigo + Equilibrium Synergy', w.deltaLight);
+        if (s.activeTrial && s.activeTrial.id === 'ADRENALINE_JUNKIE') acc.addNormal('Adrenaline Junkie Obscured Penalty', w.adrenalineJunkieObscuredPenalty);
+      }
+      break;
+    case 'OSTINATO':
+      if (hasMission(s, 'OPAL_OFFERING')) { acc.addNormal('Conflict: Opal Offering', -w.deltaStrong); acc.warnings.push('Anti-synergy with Opal'); }
+      if (hasMission(s, 'EQUILIBRIUM')) acc.addNormal('Equilibrium Potency Stacking', w.deltaLight);
+      if (hasDyingLight) { acc.addNormal('Anti-Synergy with Dying Light', -w.deltaExtreme); acc.warnings.push('ANTI-SYNERGY: Dying Light'); }
+      break;
+    case 'TRAINING_ARC':
+      if (isFrumaCamp(s.camp)) { acc.addNormal('Fruma +300s Time Fuel', w.deltaMedium); acc.tags.push('FRUMA +300S FUEL'); }
+      if (hasMission(s, 'EXORCIST')) { acc.addNormal('Combo: Training Arc + Exorcist Violet Loop', 22.0); acc.tags.push('COMBO: VIOLET LOOP'); }
+      if (c >= 80) acc.addNormal('Late Run Diminishing Horizon', -Math.min(w.deltaMedium, (c - 78) * 1.2));
+      break;
+    case 'BACKUP_BEAT':
+      if (c <= 25) acc.addNormal('Early Run Long Time Fuel Horizon', w.deltaLight);
+      else if (c > 55) acc.addNormal('Late Run Reduced Time Horizon', -Math.min(w.deltaMedium, (c - 55) * 0.4));
+      if (isFrumaCamp(s.camp)) acc.addNormal('Fruma Camp High Time Fuel', w.deltaMedium);
+      else if (s.camp === 'SILENT_EXPANSE') acc.addNormal('Silent Expanse Time Fuel', w.deltaTiny);
+      if (hasChrono) acc.addNormal('Chronotrigger Green Reroll Synergy', w.chronoBackupBeatBonus);
+      break;
+    case 'STASIS':
+      if (s.redRemaining >= 4) acc.addNormal('Red Beacon Timer Preservation', w.deltaLight);
+      if (hasChrono) acc.addNormal('Protects Timer During Chronotrigger', w.chronoStasisBonus);
+      break;
+    case 'CHRONOKINESIS': {
+      // v4.7: FORBIDDEN ONLY while Chronotrigger is ACTIVE (in progress); ALLOWED & synergized once Chronotrigger is COMPLETED!
+      const chronoRunwayOk = hasSacRit || (rem + m.headroomCap) > 40;
+      if (chronoActive) {
+        acc.addNormal('FORBIDDEN: Chronotrigger In Progress (Timer Frozen)', -w.deltaExtreme);
+        acc.warnings.push('CẤM: Đang làm Chronotrigger (chưa xong) — rút cạn Timer!');
+      } else {
+        if (chronoDone && chronoRunwayOk && (s.timerSec === 0 || s.timerSec >= 600)) {
+          acc.addNormal('Combo: Chronotrigger (Done) + Chronokinesis', 20.0);
+          acc.tags.push('CHRONO DONE + CHRONOKINESIS');
+        }
+        if (isHighChestCamp(s.camp) && s.timerSec >= 600 && c <= 50) acc.addNormal('High Chest Camp Synergy', w.deltaMedium);
+        else if (s.timerSec >= 480) acc.addNormal('Steady Non-Flying Chest Pull Engine', w.deltaLight);
+        if (s.timerSec > 0 && s.timerSec < 360) {
+          acc.addNormal('Timer Drain Risk on Low Timer', -w.deltaStrong);
+          acc.warnings.push('Timer < 6m — Chronokinesis rút giờ nguy hiểm');
+        }
+      }
+      break;
+    }
     case 'TEMPORAL_SPUR':
+      if (isSideHustleActive(s)) {
+        acc.addNormal('Disabled While Side Hustle Is Active', -w.deltaMedium);
+        acc.warnings.push('Tạm bị vô hiệu hóa khi Side Hustle đang active');
+      }
       if ((s.timerSec > 0 && s.timerSec < 600) || !isFrumaCamp(s.camp)) {
         acc.addNormal('Heavy -120s Drain Outside Fruma / Low Timer', -w.deltaStrong);
         acc.warnings.push('Heavy -120s timer drain');
       }
-      if (hasTrialDone(s, 'CHRONOTRIGGER') || (s.activeTrial && s.activeTrial.id === 'CHRONOTRIGGER')) {
-        acc.addNormal('Chronotrigger Timer Conflict', -w.deltaMedium);
+      if (hasChrono) acc.addNormal('Drains Timer During Chronotrigger', -w.deltaMedium);
+      break;
+    case 'THRILL_SEEKER':
+      if (s.redRemaining >= 10) {
+        acc.addNormal('Long Red Challenge Runway Synergy', w.deltaMedium);
+        acc.tags.push('RED PULL ENGINE');
+      } else if (s.redRemaining >= 6 && s.timerSec >= 600 && c >= 18) {
+        acc.addNormal('Safe Timer Red Challenge Pull Engine', w.thrillSeekerSafeTimerBonus + (rem > 0 && rem <= 6 ? 8.0 : 0.0));
+        acc.tags.push('SAFE TIMER RED ENGINE');
+      }
+      if (hasMission(s, 'KNIFE_EDGE') && !hasSacRit) {
+        acc.addNormal('Combo: Knife Edge + Thrill Seeker', w.deltaMedium);
+        acc.tags.push('COMBO: KNIFE + THRILL');
+      }
+      if (hasChrono || (s.timerSec > 0 && s.timerSec < 360)) {
+        acc.addNormal('Chronotrigger or Low Timer Anti-Synergy', -w.deltaMedium);
+        acc.warnings.push('Chronotrigger / low timer breaks Thrill Seeker');
       }
       break;
-    case 'CHRONOKINESIS':
-      if (isHighChestCamp(s.camp) && s.timerSec >= 600 && s.challengesCompleted <= 50) {
-        acc.addNormal('High Chest Camp Synergy', w.deltaMedium);
-      } else if (s.timerSec < 360 || (s.activeTrial && s.activeTrial.id === 'CHRONOTRIGGER')) {
-        acc.addNormal('Timer Drain Risk', -w.deltaStrong);
+    case 'KNIFE_EDGE':
+      if (!hasSacRit && rem > 0 && rem <= 6) {
+        acc.addNormal('Low Remaining Challenges Pull Amplification', w.deltaMedium);
+        acc.tags.push('LOW REM PULL BOOST');
+      } else if (hasSacRit || rem >= 10) {
+        acc.addNormal(hasSacRit ? 'Anti-Synergy with Sacrificial Ritual' : 'High Remaining Challenges Delay Penalty', -w.deltaStrong);
+        acc.warnings.push(hasSacRit ? 'ANTI-SYNERGY vs Sacrificial Ritual' : 'Rem >= 10 lowers Knife Edge value');
       }
-      break;
-    case 'EQUILIBRIUM':
-      if (hasMission(s, 'PORPHYROPHOBIA')) {
-        acc.addNormal('Porphy + Equilibrium Combo', w.deltaStrong);
-        acc.tags.push('COMBO: PORPHY + EQUI');
+      if (hasMission(s, 'THRILL_SEEKER') && !hasSacRit) {
+        acc.addNormal('Combo: Thrill Seeker + Knife Edge', w.deltaMedium);
+        acc.tags.push('COMBO: KNIFE + THRILL');
       }
-      break;
-    case 'OPAL_OFFERING':
-      if (hasMission(s, 'ROUTE_INDIGO')) { acc.addNormal('Conflict: Route Indigo', -w.deltaExtreme); acc.warnings.push('AVOID: Conflicts with Indigo'); }
-      if (hasMission(s, 'OSTINATO')) { acc.addNormal('Conflict: Ostinato', -w.deltaStrong); acc.warnings.push('AVOID: Ostinato cuts Opal pulls'); }
-      break;
-    case 'ROUTE_INDIGO':
-      if (hasMission(s, 'OPAL_OFFERING')) { acc.addNormal('Conflict: Opal Offering', -w.deltaExtreme); acc.warnings.push('AVOID: Destroys Opal Boons'); }
-      break;
-    case 'OSTINATO':
-      if (hasMission(s, 'OPAL_OFFERING')) { acc.addNormal('Conflict: Opal Offering', -w.deltaStrong); acc.warnings.push('Anti-synergy with Opal'); }
-      if (hasTrialDone(s, 'DYING_LIGHT') || (s.activeTrial && s.activeTrial.id === 'DYING_LIGHT')) acc.addNormal('Conflict: Dying Light', -w.deltaExtreme);
-      break;
-    case 'TRAINING_ARC':
-      if (isFrumaCamp(s.camp)) acc.addNormal('Fruma +300s Fuel', w.deltaMedium);
-      if (hasMission(s, 'EXORCIST')) { acc.addNormal('Training Arc + Exorcist', w.deltaMedium); acc.tags.push('VIOLET LOOP'); }
       break;
     case 'GOURMAND':
-      if (effectiveChoices(s) >= 6) { acc.addNormal('Already at 6 Choices', -w.deltaStrong); acc.warnings.push('Already at 6 choices'); }
-      if (hasMission(s, 'OPTIMISM')) acc.addNormal('Optimism + Gourmand Synergy', w.deltaLight);
+      if (s.beaconRerolls >= 2) acc.addNormal('Healthy Reroll Economy', w.deltaLight);
+      if (choices >= 6) { acc.addNormal('Already at Six Choices Cap', -w.deltaExtreme); acc.warnings.push('Already at 6 choices'); }
+      else if (choices === 5) acc.addNormal('Limited Upside at 5 Choices', -w.deltaMedium);
+      if (hasMission(s, 'OPTIMISM')) { acc.addNormal('Gourmand + Optimism Reroll Combo', w.deltaLight); acc.tags.push('COMBO: OPT + GOURM'); }
+      break;
+    case 'OPTIMISM':
+      if (hasMission(s, 'GOURMAND')) { acc.addNormal('Optimism + Gourmand Choice Synergy', w.deltaLight); acc.tags.push('COMBO: OPT + GOURM'); }
+      if (choices <= 4) acc.addNormal('Extra Choice Coverage Needed', w.deltaMedium);
+      if (hasMission(s, 'BACKUP_BEAT') || hasDyingLight) acc.addNormal('Reroll Fuel Synergy', w.deltaLight);
       break;
     case 'BRASS_TACKS':
-      if (hasMission(s, 'PORPHYROPHOBIA') || manyCurses) acc.addNormal('Curse Cleanse via Orange', w.deltaMedium);
-      if (effectiveChoices(s) >= 5) acc.addNormal('High Choice Multiplier (10-12 cleanse)', w.deltaMedium);
+      if (hasMission(s, 'PORPHYROPHOBIA') || hasMission(s, 'ROUTE_INDIGO')) { acc.addNormal('Combo: Porphy/Indigo + Brass Tacks Cleanse', 22.0); acc.tags.push('COMBO: CURSE + BRASS'); }
+      else if (manyCurses) acc.addNormal('High Curse Cleanse via Orange', w.deltaMedium);
+      if (choices >= 5) acc.addNormal('High Choice Multiplier (10-12 cleanse)', w.deltaMedium);
+      if (hasMission(s, 'GOURMAND')) acc.addNormal('Gourmand Synergy', w.deltaLight);
+      break;
+    case 'HIGH_SPIRITS':
+      if (c <= 15 && s.rainbowRemaining === 0) acc.addNormal('Early Vibrant Frequency Bonus', w.deltaMedium);
+      if (s.rainbowRemaining > 0) {
+        const fullCover = c + s.rainbowRemaining >= 95;
+        acc.addNormal('Rainbow Already Provides Vibrant', fullCover ? -w.deltaExtreme : -w.deltaStrong);
+        acc.warnings.push('Rainbow already covers Vibrant');
+      }
+      if (c > w.highSpiritsLateDecayStartChal) acc.addNormal('Late Run Diminishing Vibrant Value', -Math.min(w.deltaMedium, (c - 30) * 0.4));
+      break;
+    case 'REQUIEM':
+      if (m.radPower >= 14) { acc.addNormal('Critical Radiant Power Survival Shield', w.deltaExtreme); acc.tags.push('EMERGENCY SHIELD'); }
+      else if (m.radPower >= 8) { acc.addNormal('High Radiant Power Survival Shield', w.deltaStrong); acc.tags.push('RAD SHIELD'); }
+      else if (hasMission(s, 'PORPHYROPHOBIA') || manyCurses) acc.addNormal('Shields Curse-Heavy Engine', 16.0);
+      if (hasAllIn || hasHubris) acc.addNormal('All In / Hubris Survival Insurance', w.deltaMedium);
+      break;
+    case 'KINGS_COURT':
+      if (c >= 68) { acc.addNormal('Crimson Window Nearly Closed', -w.deltaExtreme); acc.warnings.push('Crimson window closed (C>=68)'); }
+      else if (c <= 55) { acc.addNormal('Unlocks 3rd Crimson Trial Slot', w.deltaMedium); acc.tags.push('+1 CRIMSON TRIAL'); }
+      break;
+    case 'COMPLETE_CHAOS':
+      if (hasChrono && !hasSacRit && rem < 40) acc.addNormal('Random Green Consumes Chrono Timer', -w.deltaMedium);
+      else acc.addNormal('Free Random Beacon Tempo Utility', w.deltaLight);
+      break;
+    case 'HIGH_ROLLER':
+      if (s.goal === 'CASHOUT') { acc.addNormal('Cashout Goal Reroll Stacking', w.deltaLight); acc.tags.push('CASHOUT +1 RR'); }
+      if (m.effRerolls <= 1) { acc.addNormal('High Marginal Value (+1 RR from low RR)', w.deltaMedium); acc.tags.push('DARK GRAY KEEP +1 RR'); }
+      else if (m.effRerolls >= 6) acc.addNormal('Diminishing Marginal +1 RR (High RR)', -w.deltaTiny);
+      break;
+    case 'REDEMPTION':
+      if (hasAllIn) {
+        acc.addNormal('All In Converts Redemption -> +3 End Rerolls', w.deltaStrong);
+        acc.tags.push('ALL IN: +3 END RR');
+      } else if (s.goal === 'SACRIFICE_STACK') {
+        acc.addNormal('Sacrifice Stack Goal Synergy', w.deltaStrong);
+        acc.tags.push('SACRIFICE STACK');
+      } else if (shinyHunt && effSac < 4) {
+        const shBonus = effSac === 0 ? 28.0 : (effSac === 1 ? 22.0 : (effSac === 2 ? 16.0 : 10.0));
+        acc.addNormal('Shiny Hunt Stop-Loss Insurance (S=' + effSac + '->' + (effSac + 1) + ')', shBonus);
+        acc.tags.push('SHINY INSURANCE S=' + effSac + '->' + (effSac + 1));
+      } else if (effSac === 0) {
+        const insBonus = w.deltaModerateStrong + (tokensUsed > 0 ? tokensUsed * 4.0 : 0.0);
+        acc.addNormal('First Sacrifice Insurance (50% Stop-Loss' + (tokensUsed > 0 ? ', protects ' + tokensUsed + ' Token' : '') + ')', insBonus);
+        acc.tags.push('INSURANCE S=0->1 (50%)');
+      } else if (effSac === 1) {
+        acc.addNormal('Second Sacrifice Upgrade (50%->66.7%)', w.deltaLight);
+        acc.tags.push('INSURANCE S=1->2');
+      } else if (effSac >= 3) {
+        acc.addNormal('Sacrifice Saturated (75%+ Retained)', -w.deltaLight);
+      }
       break;
   }
   return acc.build(w);
+}
+
+function metricsEffSac(s, m) {
+  return m ? m.effSac : (hasTrialDone(s, 'ALL_IN') ? 0 : (s.endSacrifices || 0));
 }
 
 export function evaluateTrialSynergy(trialId, s, wCfg) {
   const w = wCfg || DEFAULT_WEIGHTS;
   const m = computeDerivedMetrics(s);
   const acc = createAccumulator();
+  const c = Math.max(0, s.challengesCompleted || 0);
+  const rem = Math.max(0, s.remainingChallenges || 0);
+  const choices = effectiveChoices(s);
   const manyCurses = s.totalCurses >= 18;
   const hasSacRit = hasMission(s, 'SACRIFICIAL_RITUAL');
+  const hasAllIn = hasTrialDone(s, 'ALL_IN') || (s.activeTrial && s.activeTrial.id === 'ALL_IN');
+  const hasLightsOutDone = hasTrialDone(s, 'LIGHTS_OUT');
+  const hasTreasuryDone = hasTrialDone(s, 'TREASURY_BILL');
+  const tokensUsed = Math.max(0, s.tokensUsed || 0);
+  const effSac = metricsEffSac(s, m);
+  const shinyHunt = Boolean(s.shinyHunt);
 
   switch (trialId) {
     case 'ALL_IN':
-      if (s.goal === 'SACRIFICE_STACK') { acc.addNormal('Destroys Sacrifice Stack Goal', -w.deltaExtreme); acc.warnings.push('DESTROYS Sacrifice stacking!'); }
-      else if (s.goal === 'CASHOUT' && (s.endSacrifices >= 1 || hasMission(s, 'REDEMPTION'))) {
-        acc.addNormal('Cashout x3 Reroll Engine', w.deltaStrong);
-        acc.tags.push('CASHOUT X3 REROLL');
+      if (s.goal === 'SACRIFICE_STACK') {
+        acc.addNormal('Destroys Sacrifice Stack Goal', -w.deltaExtreme);
+        acc.warnings.push('DESTROYS Sacrifice stacking!');
+      } else if (shinyHunt) {
+        acc.addNormal('Shiny Hunt Prefers Retaining Sacrifice Bank', -w.deltaMedium);
+        acc.warnings.push('Săn Shiny cần giữ Sacrifice (All In xóa hết Bank)');
+      } else {
+        const hasSacFuel = s.endSacrifices >= 1 || hasMission(s, 'REDEMPTION') ||
+          hasTrialDone(s, 'DYING_LIGHT') || hasTrialDone(s, 'HUBRIS') ||
+          hasTrialDone(s, 'WARMTH_DEVOURER') || hasTrialDone(s, 'ULTIMATE_SACRIFICE');
+        if (hasSacFuel) {
+          acc.addNormal('Sacrifice -> x3 End Reroll Engine', s.goal === 'CASHOUT' ? w.deltaStrong : w.deltaModerateStrong);
+          acc.tags.push('COMBO: X3 REROLL ENGINE');
+        }
+        if (hasTrialDone(s, 'DYING_LIGHT')) acc.addNormal('Dying Light Sacrifice Fuel Synergy', w.deltaMedium);
+        if (s.totalCurses >= 30 && !hasMission(s, 'INNER_PEACE') && s.requiemRemainingSec <= 0) {
+          acc.addNormal('Double Curse Gain Risk', -w.deltaMedium);
+          acc.warnings.push('2x curse gain risky without Inner Peace / Requiem');
+        }
       }
       break;
     case 'WARMTH_DEVOURER':
-      if (hasSacRit) { acc.addNormal('Sacrificial Ritual + Warmth Devourer', w.deltaStrong); acc.tags.push('SACRIT + WARMTH'); }
-      else if (s.remainingChallenges <= 10) { acc.addNormal('Low Rem Without Sacrificial Ritual', -w.deltaStrong); acc.warnings.push('Bleeds -3 chals/turn!'); }
+      if (hasSacRit) { acc.addNormal('Combo: Sacrificial Ritual + Warmth Devourer', w.deltaStrong); acc.tags.push('COMBO: SACRIT + WARMTH'); }
+      else if (rem <= 10) { acc.addNormal('Low Rem Without Sacrificial Ritual', -w.deltaStrong); acc.warnings.push('Bleeds -3 chals/turn!'); }
+      if (!hasAllIn && shinyHunt && effSac < 4) {
+        acc.addNormal('Shiny Hunt +1 Sac & +1 RR Insurance', 20.0);
+        acc.tags.push('SHINY +1 SAC & +1 RR');
+      } else if (!hasAllIn && effSac === 0) {
+        acc.addNormal('First Sacrifice Insurance + 1 RR', w.deltaMedium + (tokensUsed > 0 ? tokensUsed * 3.0 : 0.0));
+        acc.tags.push('INSURANCE +1 SAC & +1 RR');
+      } else if (hasAllIn) {
+        acc.addNormal('All In Bonus (+4 Effective End RR)', w.deltaMedium);
+      }
       break;
     case 'CHRONOTRIGGER':
       if (hasSacRit && s.timerSec >= 360) {
-        acc.addNormal('Sacrificial Ritual + Chronotrigger', s.timerSec >= w.sacrificialChronoMinTimerSec ? w.deltaStrong : Math.round(w.deltaStrong * 0.35));
-        acc.tags.push('SACRIT + CHRONO');
-      } else if (!hasSacRit && s.remainingChallenges < w.chronoNoSacLowRemThreshold) {
+        acc.addNormal('Combo: Sacrificial Ritual + Chronotrigger', s.timerSec >= w.sacrificialChronoMinTimerSec ? w.deltaStrong : Math.round(w.deltaStrong * 0.35));
+        acc.tags.push('COMBO: SACRIT + CHRONO');
+      } else if (!hasSacRit && rem < w.chronoNoSacLowRemThreshold) {
         acc.addNormal('Missing SacRit & Low Rem', w.chronoNoSacLowRemPenalty);
         acc.warnings.push('No SacRit runway');
       }
       if (s.currentPulls >= 120) acc.addNormal('High Base Pulls Compounding', Math.min(w.deltaModerateStrong, w.deltaMedium * (s.currentPulls / 180)));
-      if (s.timerSec > 0 && s.timerSec < 540) { acc.addNormal('Timer < 9m Unsafe for Freeze', -w.deltaStrong); acc.warnings.push('Timer < 9m unsafe'); }
-      if (hasMission(s, 'TEMPORAL_SPUR') || hasMission(s, 'CHRONOKINESIS')) acc.addNormal('Timer Drain Conflict', w.chronoTimerDrainPenalty);
+      if (s.timerSec >= 720) acc.addNormal('Safe 12m Timer Buffer', w.deltaMedium);
+      else if (s.timerSec > 0 && s.timerSec < 540) { acc.addNormal('Timer < 9m Unsafe for Freeze', -w.deltaStrong); acc.warnings.push('Timer < 9m unsafe'); }
+      if (s.redRemaining > 12) acc.addNormal('High Remaining Red No-Time Chals', -w.deltaMedium);
+      if (c > 82) acc.addNormal('Late Challenge Count Limits Compounding', -w.deltaStrong);
+      if (hasMission(s, 'STASIS')) acc.addNormal('Stasis Timer Freeze Synergy', w.chronoStasisBonus);
+      if (hasMission(s, 'BACKUP_BEAT')) acc.addNormal('Backup Beat Green Reroll Synergy', w.chronoBackupBeatBonus);
+      if (hasMission(s, 'THRILL_SEEKER')) acc.addNormal('Thrill Seeker Anti-Synergy', w.chronoThrillSeekerPenalty);
+      if (hasMission(s, 'TEMPORAL_SPUR')) acc.addNormal('Temporal Spur Drains Timer During Freeze', w.chronoTimerDrainPenalty);
+      if (hasMission(s, 'CHRONOKINESIS') && s.timerSec < 720) {
+        acc.addNormal('Chronokinesis Drains Timer During 12-Chal Freeze', w.chronoTimerDrainPenalty);
+        acc.warnings.push('Đang có Chronokinesis — cần Timer >= 12p để chịu đóng băng');
+      }
       break;
     case 'TREASURY_BILL':
+      if (hasLightsOutDone) { acc.addNormal('Combo: Lights Out + Treasury Bill (+60% Pulls)', w.deltaStrong); acc.tags.push('COMBO: LO + TB'); }
       if (s.currentPulls >= 250) acc.addNormal('Huge +60% Pull Multiplier', w.deltaStrong);
       else if (s.currentPulls >= 120) acc.addNormal('Solid +60% Pull Multiplier', w.deltaMedium);
       else if (s.currentPulls < 60) acc.addNormal('Low Base Pulls', -w.deltaMedium);
+      if (rem < 6) acc.addNormal('Too Few Challenges Left', -w.deltaStrong);
+      if (tokensUsed > 0) acc.addNormal('Token Multiplier Boosts +60% Pulls', tokensUsed * 4.0);
       break;
     case 'LIGHTS_OUT': {
       const radTot = (s.curseBuckets.RAD_POWER || 0) + (s.curseBuckets.RAD_CHANCE || 0);
       if (radTot >= 10) { acc.addNormal('High Radiant Curse Cashout (+' + (radTot * 3) + 'P)', w.deltaStrong); acc.tags.push('HIGH RAD PULLS'); }
-      if (hasMission(s, 'INNER_PEACE')) acc.addNormal('Inner Peace Radiant Synergy', w.deltaMedium);
+      if (hasMission(s, 'INNER_PEACE')) { acc.addNormal('Combo: Inner Peace + Lights Out', w.deltaStrong); acc.tags.push('COMBO: INNER + LO'); }
+      if (hasMission(s, 'RADIANT_HUNTER')) { acc.addNormal('Radiant Hunter Synergy', w.deltaLight); acc.tags.push('RAD HUNT + LO'); }
+      if (hasTreasuryDone) { acc.addNormal('Combo: Treasury Bill + Lights Out', 22.0); acc.tags.push('COMBO: TB + LO'); }
+      if (tokensUsed > 0) acc.addNormal('Token Multiplier Boosts Radiant Pulls', tokensUsed * 3.0);
       break;
     }
     case 'HUBRIS':
       if (s.boons.length >= 5 || hasAnyCurseClear(s)) acc.addNormal('Safe Combat Foundation', w.deltaMedium);
       if (s.requiemRemainingSec >= 300) { acc.addNormal('Active Requiem Shield', w.deltaMedium); acc.tags.push('REQUIEM SHIELD'); }
       if (manyCurses) acc.addNormal('High Curse Death Risk', -w.deltaLight);
+      if (!hasAllIn && shinyHunt && effSac < 4) {
+        acc.addNormal('Shiny Hunt +1 Sac & +1 RR Insurance', 20.0);
+        acc.tags.push('SHINY +1 SAC & +1 RR');
+      } else if (!hasAllIn && effSac === 0) {
+        acc.addNormal('First Sacrifice Insurance + 1 RR', w.deltaMedium + (tokensUsed > 0 ? tokensUsed * 3.0 : 0.0));
+        acc.tags.push('INSURANCE +1 SAC & +1 RR');
+      } else if (hasAllIn) {
+        acc.addNormal('All In Bonus (+4 Effective End RR)', w.deltaMedium);
+      }
       break;
     case 'ULTIMATE_SACRIFICE':
       if (manyCurses) acc.addNormal('High Curse Risk w/ Boons Off', -w.deltaStrong);
-      if (s.goal === 'SACRIFICE_STACK' || hasTrialDone(s, 'ALL_IN')) acc.addNormal('Sacrifice Stack / All In +2 Sac', w.deltaMedium);
+      if (hasAnyCurseClear(s)) acc.addNormal('Curse Cleanse Safety Support', w.deltaMedium);
+      if (c < 60) acc.addNormal('Early Completion Window', w.deltaLight);
+      if (s.goal === 'SACRIFICE_STACK' || hasAllIn) {
+        acc.addNormal(hasAllIn ? 'All In: +2 Sac -> +6 End Rerolls!' : 'Sacrifice Stack +2 Sac', w.deltaStrong);
+        acc.tags.push(hasAllIn ? 'ALL IN +6 RR' : 'STACKING +2 SAC');
+      } else if (shinyHunt && effSac < 4) {
+        acc.addNormal('Shiny Hunt +2 Sac Stop-Loss Engine', 24.0);
+        acc.tags.push('SHINY +2 SAC');
+      } else if (effSac === 0) {
+        acc.addNormal('Zero-Sac Insurance (+2 Sac = 66.7% Retain)', w.deltaLight + (tokensUsed > 0 ? tokensUsed * 2.5 : 0.0));
+        acc.tags.push('INSURANCE 66.7%');
+      } else if (effSac >= 2) {
+        acc.addNormal('Already Insured (S>=2) — Redundant Pure Sac', -w.deltaMedium);
+        acc.warnings.push('Đã có >=2 Sac (66.7%+) — nên ưu tiên Trial nhân Pull/RR');
+      }
       break;
     case 'DYING_LIGHT':
-      if (s.goal === 'SACRIFICE_STACK' || hasTrialDone(s, 'ALL_IN')) acc.addNormal('Rainbow +1 Sac Engine', w.deltaMedium);
-      if (hasMission(s, 'OSTINATO')) acc.addNormal('Conflict: Ostinato', -w.deltaExtreme);
-      if (s.challengesCompleted > 65) acc.addNormal('Late Run Limited Rainbow Upside', -Math.min(w.deltaMedium, (s.challengesCompleted - 65) * 0.8));
+      if (s.goal === 'SACRIFICE_STACK' || hasAllIn) {
+        acc.addNormal(hasAllIn ? 'All In + Dying Light (+3 RR/Rainbow)' : 'Rainbow +1 Sac Engine', w.deltaStrong);
+        acc.tags.push('COMBO: DL + ALL IN');
+      } else if (shinyHunt && effSac < 4) {
+        acc.addNormal('Shiny Hunt Rainbow +1 Sac Engine', 22.0);
+        acc.tags.push('SHINY +1 SAC/RB');
+      } else if (effSac >= 2) {
+        acc.addNormal('Already Insured (S>=2) — Low Rainbow Sac Marginal', -w.deltaLight);
+      }
+      if (hasMission(s, 'OSTINATO')) { acc.addNormal('Conflict: Ostinato', -w.deltaExtreme); acc.warnings.push('ANTI-SYNERGY: Ostinato'); }
+      if (c > 65) acc.addNormal('Late Run Limited Rainbow Upside', -Math.min(w.deltaMedium, (c - 65) * 0.8));
+      break;
+    case 'ADRENALINE_JUNKIE':
+      if (hasMission(s, 'ROUTE_INDIGO')) { acc.addNormal('Route Indigo Obscured Slowdown', -w.deltaStrong); acc.warnings.push('ANTI-SYNERGY: Route Indigo'); }
+      if (s.totalCurses >= 30) acc.addNormal('High Curse Combat Slowdown', -w.deltaMedium);
+      if (s.boons.length <= 3) acc.addNormal('Low Boon Buffer', -w.deltaMedium);
+      if (m.effRerolls <= 2) { acc.addNormal('High Marginal +2 End Rerolls', w.deltaLight); acc.tags.push('HIGH MARGINAL +2 RR'); }
+      break;
+    case 'SIDE_HUSTLE':
+      if (s.goal === 'FLYING_CHEST' || hasMission(s, 'MATERIALISM')) { acc.addNormal('Flying Chest / Materialism Synergy', w.deltaStrong); acc.tags.push('COMBO: MAT + SIDE HUSTLE'); }
+      if (hasMission(s, 'HOARDER')) acc.addNormal('Hoarder Chest Synergy', w.deltaMedium);
+      if (manyCurses) acc.addNormal('75s Timer Cap Risk Under High Curses', -w.deltaLight);
+      if (rem < 8) acc.addNormal('Too Few Challenges for 30 Chests', -w.deltaMedium);
+      if (hasMission(s, 'TEMPORAL_SPUR')) { acc.addNormal('Temporarily Disables Temporal Spur While Active', -w.deltaLight); acc.warnings.push('Tạm vô hiệu hóa Temporal Spur đến khi xong 30 rương'); }
+      break;
+    case 'SPREZZATURA':
+      if (manyCurses) acc.addNormal('Curse Fuel Ready When Finishing', w.deltaLight);
+      if (m.radPower >= 10 && s.requiemRemainingSec <= 0) acc.addNormal('High RadPower Stall Risk', -w.deltaLight);
+      if (hasMission(s, 'EXORCIST')) acc.warnings.push('Exorcist turns Violet into cleanse');
+      break;
+    case 'MONOCHROMOKOPIA':
+      if (choices <= 4) acc.addNormal('Obscures Beacons at Low Choices', -w.deltaMedium);
+      if (c >= 65) acc.addNormal('Very Late Run Reduced Utility', -w.deltaLight);
+      if (c <= 45 && (s.completedMissions || []).length >= 3) { acc.addNormal('+1 Extra Mission Slot + White/Gray/DG', w.deltaMedium); acc.tags.push('+1 MISSION SLOT'); }
       break;
     case 'GAMBLING_BEAST':
-      if (s.goal !== 'CASHOUT') { acc.addNormal('Run-Killer -300s/chal Outside Cashout', -w.deltaExtreme); acc.warnings.push('Ends run fast (-300s/ch)'); }
+      if (s.goal !== 'CASHOUT') {
+        acc.addNormal('Run-Killer -300s/chal Outside Cashout', -w.deltaExtreme);
+        acc.warnings.push('Ends run fast (-300s/ch)');
+      } else {
+        if ((s.completedTrials || []).length === 0) acc.addNormal('Too Early as First Trial', -w.deltaStrong);
+        else acc.addNormal('Cashout End Reroll Rush', w.deltaMedium);
+        if (s.timerSec > 900) acc.addNormal('Excess Timer Runway (>15m)', w.deltaMedium);
+      }
       break;
     case 'IMPERITIA':
       acc.addNormal('Severe +5 Mana Cost Penalty', -w.deltaExtreme);

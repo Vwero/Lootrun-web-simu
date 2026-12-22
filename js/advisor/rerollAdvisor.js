@@ -1,8 +1,8 @@
-/* 3-Tier Reroll Advisor, White/Red Emergency Fishing & Menu Ranking (Port of RerollAdvisor.java — v4.4) */
+/* 3-Tier Reroll Advisor, White/Red Emergency Fishing & Menu Ranking (Port of RerollAdvisor.java — v4.6) */
 import { BEACONS } from '../data/beacons.js';
-import { MISSIONS } from '../data/missions.js';
-import { TRIALS } from '../data/trials.js';
-import { effectiveChoices, hasMission, totalTrialsTaken } from '../engine/state.js';
+import { tierForScore } from './weightsConfig.js';
+import { scoreMissionChoice, scoreTrialChoice } from './menuScorer.js';
+import { effectiveChoices, hasMission, isTemporalSpurActive, totalTrialsTaken } from '../engine/state.js';
 import { computeDerivedMetrics } from '../engine/challengeEngine.js';
 import { DEFAULT_WEIGHTS, isFrumaCamp } from './weightsConfig.js';
 import { evaluateStage } from './stageEvaluator.js';
@@ -10,8 +10,7 @@ import { scoreOfferBeacon } from './weightEngine.js';
 import { probabilityWithinRerolls } from './nextOfferProb.js';
 import {
   isChallengeEmergencySave, isGreenTimerEmergency, isRedLowTimer,
-  isOfferedInState, isProtectedDeleteTarget, isSafeDarkGrayDeleteTarget,
-  evaluateMissionSynergy, evaluateTrialSynergy
+  isOfferedInState, isProtectedDeleteTarget, isSafeDarkGrayDeleteTarget
 } from './synergyMatrix.js';
 
 export function computeRerollThreshold(s, wCfg) {
@@ -76,7 +75,7 @@ export function evaluateOfferAndAdvisor(s) {
       // 2. Low Timer Emergency: Reroll to find Green
       verdict = 'REROLL NOW'; verdictClass = 'v-now';
       rerollReason = 'Khẩn cấp Timer thấp — Reroll tìm Green!';
-    } else if (hasMission(s, 'TEMPORAL_SPUR') && s.redRemaining >= 2 && s.timerSec > 0 && s.timerSec < s.redRemaining * 165 + 180 && !hasGreen && !(s.lastLock && s.lastLock.hadGreen)) {
+    } else if (isTemporalSpurActive(s) && s.redRemaining >= 2 && s.timerSec > 0 && s.timerSec < s.redRemaining * 165 + 180 && !hasGreen && !(s.lastLock && s.lastLock.hadGreen)) {
       verdict = 'REROLL NOW'; verdictClass = 'v-now';
       rerollReason = 'Temporal Spur + Red đốt giờ — Reroll tìm Green!';
     } else if (!hasPhaseGuard && best.totalScore < threshold - w.rerollSoftMargin) {
@@ -103,22 +102,22 @@ export function rankMenuItems(s) {
   if (!s.pendingMenu) return [];
   const menu = s.pendingMenu;
   const w = DEFAULT_WEIGHTS;
-  const headroom = computeDerivedMetrics(s).headroomCap;
+  const stageInfo = evaluateStage(s);
 
   return menu.options.map((item, idx) => {
-    let score = 50;
-    let note = '';
     if (menu.type === 'MISSION') {
-      const baseEv = (MISSIONS[item.id] && MISSIONS[item.id].baseEv) || 60;
-      const syn = evaluateMissionSynergy(item.id, s, w);
-      score = Math.max(0, baseEv + syn.delta);
-      note = syn.warnings[0] || syn.tags[0] || '';
-    } else if (menu.type === 'TRIAL') {
-      const baseEv = (TRIALS[item.id] && TRIALS[item.id].baseEv) || 60;
-      const syn = evaluateTrialSynergy(item.id, s, w);
-      score = Math.max(0, baseEv + syn.delta);
-      note = syn.warnings[0] || syn.tags[0] || '';
-    } else if (menu.type === 'DELETE_MISSION') {
+      const res = scoreMissionChoice(item, s, stageInfo);
+      const note = res.warnings[0] || res.tags[0] || ('Khả thi: ' + res.feasibility + '%');
+      return { item, idx, score: res.totalScore, scoreTier: res.scoreTier, note, terms: res.terms, tags: res.tags, warnings: res.warnings };
+    }
+    if (menu.type === 'TRIAL') {
+      const res = scoreTrialChoice(item, s, stageInfo);
+      const note = res.warnings[0] || res.tags[0] || ('Khả thi: ' + res.feasibility + '%');
+      return { item, idx, score: res.totalScore, scoreTier: res.scoreTier, note, terms: res.terms, tags: res.tags, warnings: res.warnings };
+    }
+    if (menu.type === 'DELETE_MISSION') {
+      let score = 40;
+      let note = 'Xóa để mở slot mới';
       if (isProtectedDeleteTarget(item.id, s, w)) {
         score = 5;
         note = item.id === 'KINGS_COURT' ? 'GIỮ đến khi dùng 3 Crimson' : 'GIỮ (đang còn hiệu lực 15p)';
@@ -128,21 +127,23 @@ export function rankMenuItems(s) {
       } else if (item.id === 'OSTINATO' && (s.blueUsed || 0) >= 26) {
         score = 88;
         note = 'Đã dùng 26+ Blue — có thể xóa Ostinato';
-      } else {
-        score = 40;
-        note = 'Xóa để mở slot mới';
       }
-    } else if (menu.type === 'BOON') {
-      const gPower = { EHP: 92, AGI_DEF: 86, WEAKEN_ENEMY: 82, SPELL: 78, DEX_STR: 72, MOBILITY_MANA: 62, LOOT: 48 };
-      score = gPower[item.group] || 65;
-      if (s.warriorBuild === 'ASCENDANCY' && item.group === 'EHP') {
-        score += 24;
-        note = 'Ưu tiên #1 cho Ascendancy (Divine Right +HP -> Damage & Bulk!)';
-      }
-      if (item.id === 'MADMAN' && s.totalCurses >= 8) { score += 18; note = 'Madman 100% (8+ Curses)'; }
-      if (item.id === 'SLOWRUNNER' && s.timerSec < 360) { score += 16; note = 'Slowrunner kích hoạt (<6p)'; }
-      if (item.id === 'HEAVENSENT' && s.antiHprTrap) { score -= 50; note = 'CẢNH BÁO bẫy -HPR%'; }
+      return { item, idx, score, scoreTier: tierForScore(score, false), note, terms: [], tags: [], warnings: [] };
     }
-    return { item, idx, score: Math.round(score * 10) / 10, note };
+    // BOON
+    const gPower = { EHP: 92, AGI_DEF: 86, WEAKEN_ENEMY: 82, SPELL: 78, DEX_STR: 72, MOBILITY_MANA: 62, LOOT: 48 };
+    let score = gPower[item.group] || 65;
+    let note = '';
+    const terms = [{ label: 'Boon Stat Group (' + item.group + ')', delta: score, layer: 'base' }];
+    if (s.warriorBuild === 'ASCENDANCY' && item.group === 'EHP') {
+      score += 24;
+      terms.push({ label: '[Build: Ascendancy Divine Right HP Fuel]', delta: 24, layer: 'syn' });
+      note = 'Ưu tiên #1 cho Ascendancy (Divine Right +HP -> Damage & Bulk!)';
+    }
+    if (item.id === 'MADMAN' && s.totalCurses >= 8) { score += 18; terms.push({ label: '[Boon: Madman 100% (>=8 Curses)]', delta: 18, layer: 'syn' }); note = 'Madman 100% (8+ Curses)'; }
+    if (item.id === 'SLOWRUNNER' && s.timerSec < 360) { score += 16; terms.push({ label: '[Boon: Slowrunner Active (<6m)]', delta: 16, layer: 'syn' }); note = 'Slowrunner kích hoạt (<6p)'; }
+    if (item.id === 'HEAVENSENT' && s.antiHprTrap) { score -= 50; terms.push({ label: '[Risk: Anti-HPR Trap]', delta: -50, layer: 'ovr' }); note = 'CẢNH BÁO bẫy -HPR%'; }
+    score = Math.max(0, Math.round(score * 10) / 10);
+    return { item, idx, score, scoreTier: tierForScore(score, false), note, terms, tags: [], warnings: [] };
   }).sort((a, b) => b.score - a.score);
 }

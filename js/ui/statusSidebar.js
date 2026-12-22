@@ -3,7 +3,7 @@ import { MISSIONS, formatObjective } from '../data/missions.js';
 import { TRIALS } from '../data/trials.js';
 import {
   MAX_TOKENS_PER_RUN, effectiveChoices, formatTime,
-  hasMission, maxMissionSlots, maxUses, totalTrialsTaken
+  hasMission, isSideHustleActive, maxMissionSlots, maxUses, totalTrialsTaken
 } from '../engine/state.js';
 import { getCampBank } from '../analytics/campBank.js';
 import { esc } from './uiHelpers.js';
@@ -28,6 +28,9 @@ export function renderStatusSidebar(container, s, metrics, onUseToken) {
   if (hasMission(s, 'BACKUP_BEAT')) trackers.push('🎵 Backup: ' + (s.backupBeatTimeAcc || 0) + '/300s');
   if (hasMission(s, 'RADIANT_HUNTER')) trackers.push('✨ RadHunt: ' + (s.radiantHunterPullsAcc || 0) + '/15P');
   if (hasMission(s, 'GOURMAND') && (s.gourmandBonusChoices || 0) > 0) trackers.push('🍽️ Gourmand: ' + effectiveChoices(s) + '/6 Ch');
+  if (hasMission(s, 'TEMPORAL_SPUR') && isSideHustleActive(s)) trackers.push('⏸️ Temporal Spur: Tạm tắt (Side Hustle)');
+  if ((s.flyingChestItemsFound || 0) > 0) trackers.push('📦 Flying Loot: ' + s.flyingChestItemsFound + ' đồ' + ((s.jesterProcsTotal || 0) > 0 ? ' (🃏+' + s.jesterProcsTotal + 'P)' : ''));
+  if (s.shinyHunt) trackers.push('✨ Mode: Săn Shiny (Ưu tiên Sac S=1..4)');
 
   const trackersHtml = trackers.length > 0
     ? '<div style="display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 2px">' +

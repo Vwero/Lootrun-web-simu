@@ -1,6 +1,6 @@
 /* 6-Layer Tactical Weight Engine (Port of LootrunAdvisorEngine.java — v4.4) */
 import { CALIB } from '../data/calibration.js';
-import { effectiveChoices, hasMission, hasTrialDone, maxMissionSlots } from '../engine/state.js';
+import { effectiveChoices, hasMission, hasTrialDone, isTemporalSpurActive, maxMissionSlots } from '../engine/state.js';
 import { computeDerivedMetrics } from '../engine/challengeEngine.js';
 import { DEFAULT_WEIGHTS, tierForScore } from './weightsConfig.js';
 import { AXIS_LABELS, computeWeightContext } from './dynamicWeights.js';
@@ -236,7 +236,7 @@ function computeBeaconAxes(beaconId, tier, offerVibrant, s, metrics, pools, w) {
     case 'GREEN': {
       const gSec = tv.GREEN_SEC[tier];
       x[4] = 1.5 + 0.5 * tier;
-      const redSpurBurn = (hasMission(s, 'TEMPORAL_SPUR') && s.redRemaining >= 2) ? s.redRemaining * 165 : 0;
+      const redSpurBurn = (isTemporalSpurActive(s) && s.redRemaining >= 2) ? s.redRemaining * 165 : 0;
       if (s.timerSec > 0 && s.timerSec < w.rerollLowTimerEmergencySec) x[4] = 84.0 + 8.0 * tier;
       else if (s.redRemaining > 0 && s.timerSec > 0 && s.timerSec < w.redActiveGreenTimerSec) x[4] = (s.timerSec < 240 ? 38.0 : 24.0) + 5.0 * tier;
       else if (redSpurBurn > 0 && s.timerSec > 0 && s.timerSec < redSpurBurn + 180) x[4] = Math.max(x[4], 28.0 + 6.0 * tier);

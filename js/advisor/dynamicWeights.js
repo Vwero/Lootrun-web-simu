@@ -1,4 +1,4 @@
-/* Dynamic 8-Axis Weights & Pool Multipliers (Port of DynamicWeightCalculator.java — v4.4) */
+/* Dynamic 8-Axis Weights, Marginal RR/Sac Balance & Token Insurance Curve (v4.7) */
 import { clamp, effectiveChoices, hasMission, hasTrialDone, maxMissionSlots } from '../engine/state.js';
 import { computeDerivedMetrics } from '../engine/challengeEngine.js';
 import { DEFAULT_WEIGHTS } from './weightsConfig.js';
@@ -36,6 +36,7 @@ export function computeWeightContext(s, wCfg) {
   const maxSlots = Math.max(maxMissionSlots(s), missionsDone);
   const dyingLight = isTrialActiveOrDone(s, 'DYING_LIGHT');
   const allIn = isTrialActiveOrDone(s, 'ALL_IN');
+  const tokensUsed = Math.max(0, s.tokensUsed || 0);
   const alerts = [];
 
   // 1. Pool Multipliers
@@ -101,32 +102,68 @@ export function computeWeightContext(s, wCfg) {
     crimsonPoolMult: crimsonMult
   };
 
-  // 2. State Multipliers M_0 .. M_7
+  // 2. State Multipliers M_0 .. M_7 (with Marginal RR/Sac & Token Stop-Loss Insurance Balance)
   const m = [1, 1, 1, 1, 1, 1, 1, 1];
   const totalPulls = Math.max(0, s.currentPulls || 0);
   const effRerolls = metrics.effRerolls;
   const sac = Math.max(0, s.endSacrifices || 0);
   const goal = s.goal || 'MAX_PULL';
 
-  // M_0: Raw Pulls
-  const rerollAmp = 1.0 + Math.min(0.45, 0.04 * effRerolls);
+  // M_0: Raw Pulls — amplified by (1 + effRerolls) & Token multiplier
+  const rerollAmp = 1.0 + Math.min(0.55, 0.05 * effRerolls + 0.04 * tokensUsed);
   const pullSat = (goal === 'CASHOUT' || goal === 'SACRIFICE_STACK')
     ? 1.0 / (1.0 + totalPulls / 2500.0)
     : 1.0;
   const endRush = (rem <= 3 && goal === 'MAX_PULL') ? 1.15 : 1.0;
-  m[0] = clamp(rerollAmp * pullSat * endRush, 0.60, 1.75);
+  m[0] = clamp(rerollAmp * pullSat * endRush, 0.65, 1.85);
 
-  // M_1: End Reroll
-  m[1] = clamp(1.0 + Math.min(0.55, totalPulls / 600.0) - Math.min(0.35, effRerolls * 0.025), 0.65, 1.70);
+  // M_1: End Reroll — Marginal EV slope 1 / (1 + R) scaled by current Pulls
+  const marginalRr = 1.0 / (1.0 + effRerolls); // 1.0 at R=0, 0.5 at R=1, 0.25 at R=3 (3 tokens), 0.167 at R=5
+  const pullFuel = Math.min(0.60, totalPulls / 550.0);
+  m[1] = clamp(0.75 + 0.65 * Math.min(1.0, marginalRr * 2.2) + pullFuel, 0.70, 1.85);
 
-  // M_2: End Sacrifice
-  if (goal === 'CASHOUT' || allIn) {
-    m[2] = clamp(1.15 + Math.min(0.45, totalPulls / 700.0) - Math.min(0.25, effRerolls * 0.015), 0.75, 1.75);
+  // M_2: End Sacrifice — Insurance Put-Option Curve (Stop-Loss for Token & High-Pull runs!)
+  if (allIn) {
+    // All In converts +1 Sac -> +3 End RR: value by 3 / (1 + R)
+    const allInMarginal = Math.min(1.0, (3.0 / (1.0 + effRerolls)) * 0.65);
+    m[2] = clamp(1.15 + 0.45 * allInMarginal + Math.min(0.40, totalPulls / 700.0), 0.85, 1.90);
   } else if (goal === 'SACRIFICE_STACK') {
-    const sacUrg = sac < 4 ? 1.45 : (sac < 6 ? 1.25 : (sac < 8 ? 1.05 : 0.85));
-    m[2] = clamp(sacUrg + Math.min(0.25, totalPulls / 1200.0), 0.70, 1.75);
+    const sacUrg = sac === 0 ? 1.65 : (sac < 4 ? 1.45 : (sac < 6 ? 1.25 : (sac < 8 ? 1.05 : 0.85)));
+    m[2] = clamp(sacUrg + Math.min(0.25, totalPulls / 1200.0), 0.75, 1.85);
+  } else if (s.shinyHunt) {
+    // SHINY HUNT MODE (p_shiny = 1/100,000 => ~97-98% dry/run):
+    //   Exact Markov EV: S=1 (+94%), S=2 (+45% marg), S=3 (+28% marg), S=4 (+20% marg) ALL beat +1 End RR (+16.7%)!
+    const tokenStakeBoost = tokensUsed > 0 ? (0.08 * tokensUsed) : 0.0;
+    if (sac === 0) {
+      m[2] = clamp(1.62 + tokenStakeBoost, 1.45, 1.90);
+      if (c >= 15) alerts.push('✨ Săn Shiny: Sacrifice = 0 — ưu tiên gom Sac lên S=2..4!');
+    } else if (sac === 1) {
+      m[2] = clamp(1.44 + tokenStakeBoost * 0.6, 1.30, 1.75);
+    } else if (sac === 2) {
+      m[2] = clamp(1.26 + tokenStakeBoost * 0.4, 1.15, 1.50);
+    } else if (sac === 3) {
+      m[2] = clamp(1.10 + tokenStakeBoost * 0.2, 1.00, 1.28);
+    } else {
+      m[2] = 0.88;
+    }
   } else {
-    m[2] = clamp(0.85 + Math.min(0.20, totalPulls / 1200.0) - (sac >= 8 ? 0.15 : 0.0), 0.60, 1.30);
+    // Standard Combined Cashout (Mythic + Augment + Ward, p ~ 1/10,000):
+    //   S = 0: CRITICAL Insurance Stop-Loss (+53% long-run EV/Token, 3.2x +1 RR!)
+    //   S = 1: Balanced (+14.5% marginal, comparable to +1 RR)
+    //   S = 2: Tapering (+6.4% marginal)
+    //   S >= 3: Saturated (+3.6% marginal — yield slots to pull multipliers & combos)
+    const tokenStakeBoost = tokensUsed > 0 ? (0.10 * tokensUsed) : 0.0;
+    const pullStakeBoost = Math.min(0.25, totalPulls / 900.0);
+    if (sac === 0) {
+      m[2] = clamp(1.38 + tokenStakeBoost + pullStakeBoost, 1.20, 1.85);
+      if (tokensUsed > 0 && c >= 15) alerts.push('Bảo hiểm Sacrifice = 0 (Run ' + tokensUsed + ' Token — nên có ít nhất 1 Sac!)');
+    } else if (sac === 1) {
+      m[2] = clamp(1.02 + tokenStakeBoost * 0.4 + pullStakeBoost * 0.5, 0.90, 1.35);
+    } else if (sac === 2) {
+      m[2] = clamp(0.80 + pullStakeBoost * 0.3, 0.70, 0.95);
+    } else {
+      m[2] = clamp(0.62, 0.55, 0.75);
+    }
   }
 
   // M_3: Setup & Pool Window
@@ -165,7 +202,7 @@ export function computeWeightContext(s, wCfg) {
   if (rem === 1) chest *= 0.50;
   m[5] = clamp(chest, 0.45, 1.85);
 
-  // M_6: Survival & Cleanse (integrated with live mob EHP / Rad / Warrior eHP)
+  // M_6: Survival & Cleanse
   if (s.requiemRemainingSec > 0) {
     m[6] = 0.45;
   } else {
@@ -194,5 +231,5 @@ export function computeWeightContext(s, wCfg) {
   const base = BASE_WEIGHTS[goal] || BASE_WEIGHTS.MAX_PULL;
   const effectiveWeights = base.map((b, k) => b * m[k]);
 
-  return { effectiveWeights, poolMultipliers: pools, alerts, metrics };
+  return { effectiveWeights, stateMultipliers: m, poolMultipliers: pools, alerts, metrics };
 }

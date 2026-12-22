@@ -1,9 +1,9 @@
-/* Stage-Aware & Risk-Adaptive Weight Overlay (Port of StageRiskWeightOverlay.java — v4.4) */
-import { effectiveChoices, hasMission, maxUses, totalTrialsTaken } from '../engine/state.js';
+/* Stage-Aware & Risk-Adaptive Weight Overlay (Port of StageRiskWeightOverlay.java — v4.7) */
+import { effectiveChoices, hasMission, hasTrialDone, isSideHustleActive, maxUses, totalTrialsTaken } from '../engine/state.js';
 import { computeDerivedMetrics } from '../engine/challengeEngine.js';
-import { DEFAULT_WEIGHTS } from './weightsConfig.js';
+import { DEFAULT_WEIGHTS, isFrumaCamp } from './weightsConfig.js';
 import {
-  isChallengeEmergencySave, isGreenTimerEmergency, isRedLowTimer, isWhiteAquaBoosted,
+  hasAnyCurseClear, isChallengeEmergencySave, isGreenTimerEmergency, isRedLowTimer, isWhiteAquaBoosted,
   isProtectedDeleteTarget, isSafeDarkGrayDeleteTarget, computeDarkGrayForcedBadDeleteProb, offeredEffectiveTier
 } from './synergyMatrix.js';
 import { applyCycleWeights } from './beaconCycleController.js';
@@ -324,6 +324,190 @@ export function applyStageOverlayToBeacon(baseResult, offer, s, stage, wCfg) {
   return Object.assign({}, baseResult, {
     rawScore: rawTotal,
     totalScore,
+    terms: mergedTerms,
+    tags: Array.from(new Set(baseResult.tags.concat(addedTags))),
+    warnings: Array.from(new Set(baseResult.warnings.concat(addedWarnings)))
+  });
+}
+
+
+const EARLY_RUSH_SET = new Set([
+  'SACRIFICIAL_RITUAL', 'HIGH_SPIRITS', 'BACKUP_BEAT', 'GOURMAND',
+  'OPTIMISM', 'BELEZA_PURA', 'COMPLETE_CHAOS', 'KINGS_COURT'
+]);
+
+function hasMissionOrActive(s, id) {
+  return hasMission(s, id) || (s.activeMission && s.activeMission.id === id);
+}
+
+function hasTrialOrActive(s, id) {
+  return hasTrialDone(s, id) || (s.activeTrial && s.activeTrial.id === id);
+}
+
+export function applyStageOverlayToMission(baseResult, missionId, s, stage, wCfg) {
+  if (!baseResult || !stage || !missionId) return baseResult;
+  const addedTerms = [];
+  const addedTags = [];
+  const addedWarnings = [];
+
+  const hasOpal = hasMissionOrActive(s, 'OPAL_OFFERING');
+  const hasIndigo = hasMissionOrActive(s, 'ROUTE_INDIGO');
+  const hasPorphy = hasMissionOrActive(s, 'PORPHYROPHOBIA');
+  const hasEqui = hasMissionOrActive(s, 'EQUILIBRIUM');
+  const chronoDone = hasTrialDone(s, 'CHRONOTRIGGER');
+  const chronoActive = Boolean(s.activeTrial && s.activeTrial.id === 'CHRONOTRIGGER');
+  const hasOstinato = hasMissionOrActive(s, 'OSTINATO');
+  const hasInterest = hasMissionOrActive(s, 'INTEREST_SCHEME');
+  const hasJester = hasMissionOrActive(s, 'JESTERS_TRICK');
+  const hasMat = hasMissionOrActive(s, 'MATERIALISM');
+  const hasGreed = hasMissionOrActive(s, 'CLEANSING_GREED');
+  const hasCleanse = hasAnyCurseClear(s);
+  const tokensUsed = Math.max(0, s.tokensUsed || 0);
+
+  // 1. Hard Anti-Synergy Separation (Opal vs Indigo / Ostinato)
+  if ((missionId === 'ROUTE_INDIGO' && hasOpal) || (missionId === 'OPAL_OFFERING' && hasIndigo)) {
+    addedTerms.push({ label: '[Risk: Avoid Opal + Route Indigo]', delta: -75.0, layer: 'stage' });
+    addedWarnings.push('TRÁNH: Route Indigo che ẩn Blue/Purple và phá Opal Boons');
+  }
+  if ((missionId === 'OSTINATO' && hasOpal) || (missionId === 'OPAL_OFFERING' && hasOstinato)) {
+    addedTerms.push({ label: '[Risk: Avoid Opal + Ostinato]', delta: -50.0, layer: 'stage' });
+    addedWarnings.push('TRÁNH: Ostinato giảm Potency làm mất Pull của Opal');
+  }
+  if ((missionId === 'EQUILIBRIUM' && hasOpal && !hasPorphy) || (missionId === 'OPAL_OFFERING' && hasEqui && !hasPorphy)) {
+    addedTerms.push({ label: '[Stage: Neutralize Opal+Equi]', delta: -14.0, layer: 'stage' });
+  }
+  if (missionId === 'ROUTE_INDIGO' && !hasOpal && !(hasPorphy && hasCleanse)) {
+    addedTerms.push({ label: '[Risk: Obscured Blue/Purple Risk]', delta: -26.0, layer: 'stage' });
+  }
+
+  // 2. 3-Piece Combo Completion Escalation ONLY (pairwise combos are cleanly in SynergyMatrix with zero double-counting!)
+  if (hasPorphy && hasEqui && !hasCleanse && ['EXORCIST', 'BALANCING_ACT', 'INNER_PEACE', 'REQUIEM', 'BRASS_TACKS'].includes(missionId)) {
+    addedTerms.push({ label: '[Combo Finish: Chốt Bộ 3 Porphy+Equi+Cleanse]', delta: 12.0, layer: 'stage' });
+    addedTags.push('CHỐT BỘ 3 PORPHY');
+  }
+  if (hasOpal && hasMissionOrActive(s, 'ORPHIONS_GRACE') && (missionId === 'BELEZA_PURA' || missionId === 'SACRIFICIAL_RITUAL')) {
+    addedTerms.push({ label: '[Combo Finish: Chốt Bộ 3 Opal]', delta: 10.0, layer: 'stage' });
+    addedTags.push('CHỐT BỘ 3 OPAL');
+  }
+  if (hasMat && hasGreed && (missionId === 'JESTERS_TRICK' || missionId === 'INTEREST_SCHEME' || missionId === 'HOARDER')) {
+    addedTerms.push({ label: '[Combo Finish: Chốt Bộ 3 Greed Chest Loop]', delta: 14.0, layer: 'stage' });
+    addedTags.push('CHỐT BỘ 3 CHEST');
+  }
+
+  // Flex pull amplifiers (skip Chronokinesis when Chronotrigger is active in progress!)
+  if (missionId === 'RADIANT_HUNTER' || (missionId === 'CHRONOKINESIS' && !chronoActive && (s.timerSec === 0 || s.timerSec >= 420))) {
+    addedTerms.push({ label: '[Combo: Flex Pull Booster]', delta: 14.0, layer: 'stage' });
+    addedTags.push('FLEX PULL AMPLIFIER');
+  }
+  if (stage.stage === 'EARLY_SETUP' && EARLY_RUSH_SET.has(missionId)) {
+    addedTerms.push({ label: '[Stage: Early Setup Rush Priority]', delta: 14.0, layer: 'stage' });
+  }
+
+  // 3. Chronotrigger Cross-Combos (non-overlapping with SynergyMatrix)
+  const chronoRunwayOk = hasMissionOrActive(s, 'SACRIFICIAL_RITUAL') || (s.remainingChallenges + computeDerivedMetrics(s).headroomCap) > 40;
+  if (chronoDone || chronoActive) {
+    if (missionId === 'PORPHYROPHOBIA') {
+      addedTerms.push({ label: '[Combo: Chrono + Porphyrophobia]', delta: 22.0, layer: 'stage' });
+      addedTags.push('CHRONO PULL ENGINE');
+    } else if (missionId === 'COMPLETE_CHAOS' && chronoRunwayOk) {
+      addedTerms.push({ label: '[Combo: Chrono + Complete Chaos]', delta: 22.0, layer: 'stage' });
+      addedTags.push('CHRONO + CHAOS');
+    }
+  }
+
+  if (hasOstinato && !hasOpal && !hasPorphy) {
+    if (missionId === 'ROUTE_INDIGO') addedTerms.push({ label: '[Combo: Ostinato + Route Indigo]', delta: 14.0, layer: 'stage' });
+    else if (missionId === 'BELEZA_PURA') addedTerms.push({ label: '[Combo: Ostinato + Beleza Pura]', delta: 12.0, layer: 'stage' });
+    else if (missionId === 'OPTIMISM') addedTerms.push({ label: '[Combo: Ostinato + Optimism]', delta: 10.0, layer: 'stage' });
+  }
+
+  // v4.7 fix: guard Temporal Spur bonus with !isSideHustleActive(s)
+  if ((hasInterest || hasJester) && missionId === 'TEMPORAL_SPUR' && isFrumaCamp(s.camp) && !isSideHustleActive(s)) {
+    addedTerms.push({ label: "[Combo: Jester's Scheme + Temporal Spur (Fruma)]", delta: 20.0, layer: 'stage' });
+  }
+
+  if (stage.passiveCombos && stage.passiveCombos.has('KNIFE_THRILL')) {
+    if (missionId === 'HIGH_SPIRITS') addedTerms.push({ label: '[Combo: Knife Thrill Avoids Vibrant Red]', delta: -20.0, layer: 'stage' });
+    else if (missionId === 'SACRIFICIAL_RITUAL') addedTerms.push({ label: '[Combo: Knife Thrill Avoids Sacrificial]', delta: -22.0, layer: 'stage' });
+  }
+
+  // 4. Token Multiplier Pull Engine Boost (1..3 Tokens amplify Raw Pull Engines!)
+  if (tokensUsed > 0 && ['PORPHYROPHOBIA', 'OPAL_OFFERING', 'RADIANT_HUNTER', 'COMPLETE_CHAOS', 'SACRIFICIAL_RITUAL'].includes(missionId)) {
+    const tokBonus = tokensUsed * 3.0;
+    addedTerms.push({ label: '[Token Scale: ' + tokensUsed + ' Token nhân Pull Engine]', delta: tokBonus, layer: 'ovr' });
+  }
+
+  const mergedTerms = baseResult.terms.concat(addedTerms);
+  const deltaSum = addedTerms.reduce((acc, t) => acc + t.delta, 0);
+  const rawTotal = baseResult.rawScore + deltaSum;
+  return Object.assign({}, baseResult, {
+    rawScore: rawTotal,
+    totalScore: Math.max(0, Math.round(rawTotal * 10) / 10),
+    terms: mergedTerms,
+    tags: Array.from(new Set(baseResult.tags.concat(addedTags))),
+    warnings: Array.from(new Set(baseResult.warnings.concat(addedWarnings)))
+  });
+}
+
+export function applyStageOverlayToTrial(baseResult, trialId, s, stage, wCfg) {
+  if (!baseResult || !stage || !trialId) return baseResult;
+  const m = computeDerivedMetrics(s);
+  const c = Math.max(0, s.challengesCompleted || 0);
+  const addedTerms = [];
+  const addedTags = [];
+  const addedWarnings = [];
+
+  const hasPorphy = hasMissionOrActive(s, 'PORPHYROPHOBIA');
+  const hasOpal = hasMissionOrActive(s, 'OPAL_OFFERING');
+  const hasSacRit = hasMissionOrActive(s, 'SACRIFICIAL_RITUAL');
+  const hasLightsOut = hasTrialOrActive(s, 'LIGHTS_OUT');
+
+  if (trialId === 'GAMBLING_BEAST' && ((stage.stage !== 'EARLY_SETUP' && c < 65) || s.goal !== 'CASHOUT')) {
+    addedTerms.push({ label: '[Stage: Skip Gambling Beast Mid]', delta: -45.0, layer: 'stage' });
+    addedWarnings.push('Tránh ở Mid (kết thúc run quá sớm)');
+  } else if (trialId === 'CHRONOTRIGGER' && stage.stage === 'MID_2_TRIAL_WINDOW' && s.timerSec >= 600) {
+    addedTerms.push({ label: '[Stage: Early Mid2 Chrono Runway]', delta: 14.0, layer: 'stage' });
+    addedTags.push('EARLY CHRONO COMPOUNDING');
+  } else if (trialId === 'LIGHTS_OUT' && m.radPower >= 8 && !hasMissionOrActive(s, 'INNER_PEACE')) {
+    addedTerms.push({ label: '[Stage: Lights Out Cleanse Upside]', delta: 14.0, layer: 'stage' });
+  } else if (trialId === 'IMPERITIA') {
+    addedTerms.push({ label: '[Risk: Avoid Imperitia +5 Mana]', delta: -35.0, layer: 'stage' });
+  } else if (trialId === 'DYING_LIGHT' && s.goal === 'MAX_PULL' && hasOpal) {
+    addedTerms.push({ label: '[Combo: Opal + Dying Light]', delta: 10.0, layer: 'stage' });
+  }
+
+  if (trialId === 'CHRONOTRIGGER' && hasMissionOrActive(s, 'COMPLETE_CHAOS') && (hasSacRit || (s.remainingChallenges + m.headroomCap) > 40)) {
+    addedTerms.push({ label: '[Combo: Chrono + Complete Chaos]', delta: 20.0, layer: 'stage' });
+    addedTags.push('COMBO: CHRONO + CHAOS');
+  }
+
+  // Non-overlapping Combo Escalation for Pull Multiplier Trials
+  if (trialId === 'TREASURY_BILL' && !hasLightsOut && (stage.comboPower >= 60 || hasPorphy || hasOpal)) {
+    addedTerms.push({ label: '[Combo Finish: Treasury Bill nhân +60% Combo Pull]', delta: 12.0, layer: 'stage' });
+    addedTags.push('NHÂN +60% COMBO PULL');
+  }
+  if (trialId === 'LIGHTS_OUT' && (hasPorphy || hasMissionOrActive(s, 'ROUTE_INDIGO'))) {
+    addedTerms.push({ label: '[Combo Finish: Curse Engine + Lights Out]', delta: 12.0, layer: 'stage' });
+    addedTags.push('CURSE + LIGHTS OUT');
+  }
+
+  if (trialId === 'SIDE_HUSTLE') {
+    if (!isFrumaCamp(s.camp) && s.totalCurses < 15 && m.radPower < 6) {
+      addedTerms.push({ label: '[Stage: Easy Map Chests (Non-Fruma)]', delta: 10.0, layer: 'stage' });
+      addedTags.push('EASY MAP CHESTS +2 RR');
+    } else if (isFrumaCamp(s.camp) && (s.totalCurses >= 12 || m.radPower >= 5)) {
+      addedTerms.push({ label: '[Risk: Fruma 75s Cap Pressure]', delta: -8.0, layer: 'stage' });
+    }
+  } else if (trialId === 'SPREZZATURA' && s.totalCurses < 15) {
+    addedTerms.push({ label: '[Risk: Minimum %HP Chip Damage]', delta: -4.0, layer: 'stage' });
+  }
+
+  const mergedTerms = baseResult.terms.concat(addedTerms);
+  const deltaSum = addedTerms.reduce((acc, t) => acc + t.delta, 0);
+  const rawTotal = baseResult.rawScore + deltaSum;
+  return Object.assign({}, baseResult, {
+    rawScore: rawTotal,
+    totalScore: Math.max(0, Math.round(rawTotal * 10) / 10),
     terms: mergedTerms,
     tags: Array.from(new Set(baseResult.tags.concat(addedTags))),
     warnings: Array.from(new Set(baseResult.warnings.concat(addedWarnings)))
